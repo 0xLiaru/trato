@@ -1,0 +1,494 @@
+"use client";
+
+import { StrKey } from "@stellar/stellar-sdk";
+import { Buffer } from "buffer";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { StatusBadge } from "@/components/status";
+import { Address, Badge, Button, Card, CountryMark, Field, inputClass, Notice, Skeleton, TxLink } from "@/components/ui";
+import { currencyInfo, NETWORK, SOURCE_LABEL } from "@/lib/config";
+import { formatDateTime, formatInvoice, formatPerUsd, formatUsdc, timeAgo, timeLeft, toHex } from "@/lib/format";
+import { describeError, getDeal, submit, writeClient, type Deal } from "@/lib/trato";
+import { useWallet } from "@/lib/wallet";
+
+type Role = "seller" | "buyer" | "arbiter" | null;
+
+async function sha256(file: File): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
+}
+
+export function DealView({ idParam }: { idParam: string }) {
+  const id = /^\d+$/.test(idParam) ? BigInt(idParam) : null;
+  const wallet = useWallet();
+
+  const [deal, setDeal] = useState<Deal | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [lastTx, setLastTx] = useState<{ label: string; hash?: string } | null>(null);
+  const [version, setVersion] = useState(0);
+  const [now, setNow] = useState(() => Date.now() / 1000);
+
+  // (Re)load the deal whenever the id changes or an action bumps `version`.
+  useEffect(() => {
+    if (id === null) return;
+    let alive = true;
+    getDeal(id)
+      .then((d) => {
+        if (!alive) return;
+        setDeal(d);
+        setLoadError(null);
+      })
+      .catch((e) => alive && setLoadError(describeError(e)));
+    return () => {
+      alive = false;
+    };
+  }, [id, version]);
+
+  // Keep countdowns fresh.
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now() / 1000), 30_000);
+    return () => clearInterval(t);
+  }, []);
+
+  const load = useCallback(() => setVersion((v) => v + 1), []);
+
+  if (id === null) return <Shell>Invalid deal id.</Shell>;
+  if (loadError) return <Shell><Notice tone="bad">{loadError}</Notice></Shell>;
+  if (!deal) return <Shell><LoadingDeal /></Shell>;
+
+  const me = wallet.address;
+  const role: Role =
+    me === deal.seller ? "seller" : me === deal.buyer ? "buyer" : me === deal.arbiter ? "arbiter" : null;
+  const status = deal.status.tag;
+  const expired = Number(deal.quote_expires_at) < now;
+  const info = currencyInfo(deal.currency);
+
+  /** Runs a contract call as the connected wallet, then reloads the deal. */
+  async function act(label: string, build: (c: ReturnType<typeof writeClient>) => Promise<Parameters<typeof submit>[0]>) {
+    if (!me) return;
+    setBusy(label);
+    setActionError(null);
+    try {
+      const { hash } = await submit(await build(writeClient(me, wallet.signTransaction)));
+      setLastTx({ label, hash });
+      load();
+    } catch (e) {
+      setActionError(describeError(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Shell>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <Link href="/deals" className="text-sm text-muted hover:text-ink">
+            ← Deals
+          </Link>
+          <h1 className="mt-2 flex flex-wrap items-center gap-3 text-3xl font-semibold tracking-tight">
+            Deal #{deal.id.toString()} <StatusBadge status={status} />
+          </h1>
+          <p className="mt-2 max-w-2xl text-muted">{deal.reference}</p>
+        </div>
+        {role && <Badge tone="accent">You are the {role}</Badge>}
+      </div>
+
+      <Progress deal={deal} />
+
+      {lastTx && (
+        <Notice tone="ok">
+          {lastTx.label} confirmed on testnet. <TxLink hash={lastTx.hash} />
+        </Notice>
+      )}
+      {actionError && <Notice tone="bad">{actionError}</Notice>}
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="space-y-6">
+          {/* Amounts */}
+          <Card>
+            <div className="grid gap-6 sm:grid-cols-2">
+              <div>
+                <p className="text-xs text-muted">Invoice</p>
+                <p className="num mt-1 text-2xl font-semibold">{formatInvoice(deal.invoice_amount, deal.currency)}</p>
+                <p className="mt-1 flex items-center gap-2 text-sm text-muted">
+                  <CountryMark iso={info.iso} /> {info.name}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted">Locked settlement</p>
+                <p className="num mt-1 text-2xl font-semibold text-accent">{formatUsdc(deal.usdc_amount)}</p>
+                <p className="num mt-1 text-sm text-muted">
+                  {formatPerUsd(deal.rate, deal.rate_decimals, deal.currency)}
+                </p>
+              </div>
+            </div>
+            <dl className="mt-6 grid gap-x-6 gap-y-2 border-t border-line pt-4 text-sm sm:grid-cols-2">
+              <Row label="Rate source">{SOURCE_LABEL[info.source]}</Row>
+              <Row label="Oracle timestamp">{formatDateTime(deal.rate_timestamp)}</Row>
+              <Row label="Created">{formatDateTime(deal.created_at)}</Row>
+              <Row label="Quote">
+                {status === "Proposed" ? (
+                  <span className={expired ? "text-bad" : ""}>{timeLeft(deal.quote_expires_at, now)}</span>
+                ) : (
+                  "locked"
+                )}
+              </Row>
+            </dl>
+          </Card>
+
+          {/* Milestones */}
+          <Card>
+            <h2 className="font-semibold">Milestones</h2>
+            <ol className="mt-4 space-y-4">
+              {deal.milestones.map((m, i) => (
+                <MilestoneRow
+                  key={i}
+                  index={i}
+                  deal={deal}
+                  canStamp={role === "seller" && status === "Active"}
+                  busy={busy === `Stamp ${i}`}
+                  onStamp={(hash) =>
+                    act(`Stamp ${i}`, (c) =>
+                      c.submit_evidence({ deal_id: deal.id, milestone: i, hash: Buffer.from(hash) }),
+                    )
+                  }
+                />
+              ))}
+            </ol>
+          </Card>
+
+          <VerifyDocument deal={deal} />
+        </div>
+
+        {/* Side panel */}
+        <aside className="space-y-4">
+          <Card>
+            <h2 className="font-semibold">Parties</h2>
+            <dl className="mt-4 space-y-3 text-sm">
+              <Party label="Seller" address={deal.seller} you={me === deal.seller} />
+              <Party label="Buyer" address={deal.buyer} you={me === deal.buyer} />
+              <Party label="Arbiter" address={deal.arbiter} you={me === deal.arbiter} />
+            </dl>
+          </Card>
+
+          <Card>
+            <h2 className="font-semibold">Escrow</h2>
+            {deal.escrow ? (
+              <p className="mt-3 text-sm">
+                Trustless Work escrow{" "}
+                <a
+                  className="font-mono underline decoration-dotted hover:text-accent"
+                  href={`${NETWORK.explorer}/contract/${deal.escrow}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {deal.escrow.slice(0, 6)}…{deal.escrow.slice(-6)}
+                </a>
+              </p>
+            ) : (
+              <p className="mt-3 text-sm text-muted">
+                {status === "Accepted"
+                  ? "Terms accepted. The USDC escrow can now be created and linked."
+                  : "Linked after the buyer accepts the terms."}
+              </p>
+            )}
+            {status === "Accepted" && (role === "seller" || role === "buyer") && (
+              <LinkEscrow
+                busy={busy === "Link escrow"}
+                onLink={(escrow) =>
+                  act("Link escrow", (c) => c.link_escrow({ deal_id: deal.id, caller: me!, escrow }))
+                }
+              />
+            )}
+          </Card>
+
+          <Actions
+            deal={deal}
+            role={role}
+            expired={expired}
+            busy={busy}
+            connected={!!me}
+            onAccept={() => act("Accept", (c) => c.accept_deal({ deal_id: deal.id }))}
+            onRequote={() => act("Re-quote", (c) => c.requote({ deal_id: deal.id }))}
+            onComplete={() => act("Complete", (c) => c.complete_deal({ deal_id: deal.id }))}
+            onCancel={() => act("Cancel", (c) => c.cancel_deal({ deal_id: deal.id, caller: me! }))}
+          />
+        </aside>
+      </div>
+    </Shell>
+  );
+}
+
+export function Shell({ children }: { children: React.ReactNode }) {
+  return <div className="mx-auto max-w-6xl space-y-6 px-6 py-10">{children}</div>;
+}
+
+export function LoadingDeal() {
+  return (
+    <div className="space-y-4">
+      <Skeleton className="h-8 w-48" />
+      <Skeleton className="h-4 w-96" />
+      <Skeleton className="h-40 w-full" />
+    </div>
+  );
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <dt className="text-muted">{label}</dt>
+      <dd className="text-right">{children}</dd>
+    </div>
+  );
+}
+
+function Party({ label, address, you }: { label: string; address: string; you: boolean }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted">
+        {label} {you && <span className="font-medium text-accent">· you</span>}
+      </dt>
+      <dd className="mt-0.5">
+        <Address value={address} />
+      </dd>
+    </div>
+  );
+}
+
+const STEPS = ["Proposed", "Accepted", "Active", "Completed"] as const;
+const STEP_LABEL = ["Quote locked", "Buyer accepted", "Escrow linked", "Completed"];
+
+function Progress({ deal }: { deal: Deal }) {
+  const status = deal.status.tag;
+  if (status === "Cancelled") return <Notice>This deal was cancelled before any funds were escrowed.</Notice>;
+  const current = STEPS.indexOf(status);
+  return (
+    <ol className="grid grid-cols-4 gap-2">
+      {STEP_LABEL.map((label, i) => {
+        const done = i < current || status === "Completed";
+        const active = i === current && status !== "Completed";
+        return (
+          <li key={label}>
+            <div className={`h-1.5 rounded-full ${done ? "bg-ok" : active ? "bg-accent" : "bg-line"}`} />
+            <p className={`mt-2 text-xs ${done || active ? "text-ink" : "text-muted"}`}>{label}</p>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function MilestoneRow({
+  index,
+  deal,
+  canStamp,
+  busy,
+  onStamp,
+}: {
+  index: number;
+  deal: Deal;
+  canStamp: boolean;
+  busy: boolean;
+  onStamp: (hash: Uint8Array) => void;
+}) {
+  const m = deal.milestones[index];
+  const [file, setFile] = useState<{ name: string; hash: Uint8Array } | null>(null);
+  const evidence = m.evidence ? toHex(new Uint8Array(m.evidence)) : null;
+
+  return (
+    <li className="rounded-xl border border-line p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="font-medium">
+          <span className="mr-2 font-mono text-sm text-muted">{index + 1}</span>
+          {m.title}
+        </p>
+        <p className="num text-sm">
+          <span className="text-muted">{m.bps / 100}% · {formatInvoice(m.invoice_amount, deal.currency)} = </span>
+          <span className="font-semibold">{formatUsdc(m.usdc_amount)}</span>
+        </p>
+      </div>
+
+      {evidence ? (
+        <p className="mt-3 text-xs text-muted">
+          <Badge tone="ok">Document stamped</Badge>{" "}
+          <span className="ml-1">{timeAgo(m.evidence_at)} · </span>
+          <span className="font-mono break-all text-ink/80">sha256 {evidence}</span>
+        </p>
+      ) : (
+        <p className="mt-3 text-xs text-muted">No document stamped yet.</p>
+      )}
+
+      {canStamp && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3">
+          <label className="cursor-pointer rounded-md border border-dashed border-line px-3 py-1.5 text-xs hover:border-ink/40">
+            {file ? file.name : evidence ? "Replace document…" : "Choose document…"}
+            <input
+              type="file"
+              className="hidden"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (f) setFile({ name: f.name, hash: await sha256(f) });
+              }}
+            />
+          </label>
+          {file && (
+            <>
+              <span className="font-mono text-xs text-muted">{toHex(file.hash).slice(0, 16)}…</span>
+              <Button variant="secondary" busy={busy} onClick={() => onStamp(file.hash)} className="py-1.5">
+                Stamp on-chain
+              </Button>
+            </>
+          )}
+          <span className="w-full text-xs text-muted">
+            Only the SHA-256 fingerprint is stored; the file never leaves your computer.
+          </span>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function VerifyDocument({ deal }: { deal: Deal }) {
+  const [result, setResult] = useState<{ name: string; match: number | null } | null>(null);
+  const stamped = deal.milestones.filter((m) => m.evidence).length;
+  if (stamped === 0) return null;
+  return (
+    <Card>
+      <h2 className="font-semibold">Verify a document</h2>
+      <p className="mt-1 text-sm text-muted">
+        Check that a file is exactly the one stamped for a milestone. The file is hashed in your browser.
+      </p>
+      <label className="mt-4 block cursor-pointer rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted hover:border-ink/40">
+        Choose a file to verify
+        <input
+          type="file"
+          className="hidden"
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            const hex = toHex(await sha256(f));
+            const idx = deal.milestones.findIndex((m) => m.evidence && toHex(new Uint8Array(m.evidence)) === hex);
+            setResult({ name: f.name, match: idx >= 0 ? idx : null });
+          }}
+        />
+      </label>
+      {result && (
+        <div className="mt-3">
+          {result.match !== null ? (
+            <Notice tone="ok">
+              ✓ {result.name} matches the document stamped for milestone {result.match + 1} (
+              {deal.milestones[result.match].title}).
+            </Notice>
+          ) : (
+            <Notice tone="bad">✗ {result.name} does not match any stamped document. It may have been altered.</Notice>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function LinkEscrow({ busy, onLink }: { busy: boolean; onLink: (escrow: string) => void }) {
+  const [value, setValue] = useState("");
+  const valid = StrKey.isValidContract(value);
+  return (
+    <div className="mt-4 space-y-3 border-t border-line pt-4">
+      <Field label="Escrow contract id" hint="The Trustless Work multi-release escrow holding this deal's USDC.">
+        <input
+          className={`${inputClass} font-mono`}
+          value={value}
+          onChange={(e) => setValue(e.target.value.trim())}
+          placeholder="C…"
+        />
+      </Field>
+      <Button variant="secondary" className="w-full" disabled={!valid} busy={busy} onClick={() => onLink(value)}>
+        Link escrow
+      </Button>
+    </div>
+  );
+}
+
+function Actions({
+  deal,
+  role,
+  expired,
+  busy,
+  connected,
+  onAccept,
+  onRequote,
+  onComplete,
+  onCancel,
+}: {
+  deal: Deal;
+  role: Role;
+  expired: boolean;
+  busy: string | null;
+  connected: boolean;
+  onAccept: () => void;
+  onRequote: () => void;
+  onComplete: () => void;
+  onCancel: () => void;
+}) {
+  const status = deal.status.tag;
+  const buttons: React.ReactNode[] = [];
+
+  if (status === "Proposed" && role === "buyer") {
+    buttons.push(
+      expired ? (
+        <Notice key="exp" tone="warn">
+          The quote expired. Ask the seller to re-quote at the current rate.
+        </Notice>
+      ) : (
+        <Button key="accept" className="w-full" busy={busy === "Accept"} onClick={onAccept}>
+          Accept terms · {formatUsdc(deal.usdc_amount)}
+        </Button>
+      ),
+    );
+  }
+  if (status === "Proposed" && role === "seller") {
+    buttons.push(
+      expired ? (
+        <Button key="requote" className="w-full" busy={busy === "Re-quote"} onClick={onRequote}>
+          Re-quote at current rate
+        </Button>
+      ) : (
+        <p key="wait" className="text-sm text-muted">
+          Share this page with the buyer. They accept with their wallet before the quote expires.
+        </p>
+      ),
+    );
+  }
+  if (status === "Active" && role === "buyer") {
+    buttons.push(
+      <Button key="complete" className="w-full" busy={busy === "Complete"} onClick={onComplete}>
+        Mark deal completed
+      </Button>,
+    );
+  }
+  if ((status === "Proposed" || status === "Accepted") && (role === "seller" || role === "buyer")) {
+    buttons.push(
+      <Button key="cancel" variant="danger" className="w-full" busy={busy === "Cancel"} onClick={onCancel}>
+        Cancel deal
+      </Button>,
+    );
+  }
+
+  return (
+    <Card>
+      <h2 className="font-semibold">Actions</h2>
+      <div className="mt-4 space-y-3">
+        {!connected ? (
+          <p className="text-sm text-muted">Connect the wallet of the seller or buyer to act on this deal.</p>
+        ) : buttons.length ? (
+          buttons
+        ) : (
+          <p className="text-sm text-muted">
+            {role ? "Nothing to do right now." : "Your connected account is not a party to this deal."}
+          </p>
+        )}
+      </div>
+    </Card>
+  );
+}

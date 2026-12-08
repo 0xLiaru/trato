@@ -73,7 +73,7 @@ contracts/trato     Deal contract (Rust, Soroban)
 contracts/fx-proxy  SEP-40 proxy oracle (Rust, Soroban)
 relayer/            Mainnet → testnet FX relayer (Node.js)
 deployments/        Deployed contract addresses
-app/                Web app (Next.js, TypeScript) - coming next
+app/                Web app (Next.js 16, TypeScript, Tailwind)
 ```
 
 ## Develop
@@ -87,6 +87,9 @@ stellar contract build     # build the wasm files
 cd relayer && npm install
 npm run read               # print current mainnet FX prices
 npm run relay              # push them to the testnet proxy (needs .env, see .env.example)
+
+cd ../app && npm install
+npm run dev                # web app on http://localhost:3000 (see app/README.md)
 ```
 
 ## Status
@@ -95,7 +98,8 @@ npm run relay              # push them to the testnet proxy (needs .env, see .en
 - [x] FX proxy oracle + mainnet relayer for TRY, CLP, COP, PEN (6 tests)
 - [x] Testnet deployment
 - [ ] Trustless Work escrow integration
-- [ ] Web app: create deal, fund, milestones, release
+- [x] Web app: create deal with live quote, accept, re-quote, cancel, stamp and verify documents
+- [ ] Web app: fund and release milestones through the escrow
 - [ ] Passkey sign-in
 - [ ] English and Spanish UI
 - [ ] Live demo

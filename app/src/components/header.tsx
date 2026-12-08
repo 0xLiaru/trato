@@ -1,0 +1,162 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { shortAddress } from "@/lib/format";
+import { useWallet } from "@/lib/wallet";
+import { Button } from "./ui";
+
+export function Logo() {
+  return (
+    <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+      <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden>
+        <rect width="32" height="32" rx="8" className="fill-ink" />
+        <path d="M6 21c4-8 16-8 20 0" fill="none" stroke="#f4e4d8" strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M6 21h20M11 21v-4.2M16 21v-5.6M21 21v-4.2" stroke="#b4532a" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+      Trato
+    </Link>
+  );
+}
+
+const NAV = [
+  { href: "/deals/new", label: "New deal" },
+  { href: "/deals", label: "Deals" },
+];
+
+export function Header() {
+  return (
+    <header className="border-b border-line bg-paper/90 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-6">
+        <Logo />
+        <Suspense fallback={<NavLinks pathname={null} />}>
+          <ActiveNav />
+        </Suspense>
+        <div className="ml-auto flex items-center gap-3">
+          <span className="hidden rounded-full border border-warn/30 bg-warn-soft px-2.5 py-0.5 text-xs font-medium text-warn sm:inline">
+            Testnet
+          </span>
+          <WalletButton />
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/** The current path is runtime data, so it is read inside a Suspense boundary. */
+function ActiveNav() {
+  return <NavLinks pathname={usePathname()} />;
+}
+
+function NavLinks({ pathname }: { pathname: string | null }) {
+  return (
+    <nav className="flex items-center gap-1 text-sm">
+      {NAV.map((n) => {
+        const active = pathname === n.href;
+        return (
+          <Link
+            key={n.href}
+            href={n.href}
+            className={`rounded-md px-3 py-1.5 transition-colors ${active ? "bg-ink/5 font-medium" : "text-muted hover:text-ink"}`}
+          >
+            {n.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function WalletButton() {
+  const w = useWallet();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+
+  return (
+    <div className="relative" ref={ref}>
+      {w.address ? (
+        <Button variant="secondary" onClick={() => setOpen((o) => !o)}>
+          <span className="h-2 w-2 rounded-full bg-ok" />
+          {w.label ? `${w.label} · ` : ""}
+          <span className="font-mono">{shortAddress(w.address)}</span>
+        </Button>
+      ) : (
+        <Button onClick={() => setOpen((o) => !o)} busy={w.connecting}>
+          Connect wallet
+        </Button>
+      )}
+
+      {open && (
+        <div className="absolute right-0 z-20 mt-2 w-72 rounded-xl border border-line bg-card p-2 shadow-lg">
+          {w.address ? (
+            <>
+              <p className="px-3 py-2 text-xs text-muted">
+                Connected with {w.kind === "dev" ? "a local dev account" : "Freighter"}
+              </p>
+              <p className="break-all px-3 pb-3 font-mono text-xs">{w.address}</p>
+              <MenuItem
+                onClick={() => {
+                  w.disconnect();
+                  setOpen(false);
+                }}
+              >
+                Disconnect
+              </MenuItem>
+            </>
+          ) : (
+            <>
+              <MenuItem
+                onClick={async () => {
+                  await w.connectFreighter();
+                  setOpen(false);
+                }}
+              >
+                <span className="font-medium">Freighter</span>
+                <span className="block text-xs text-muted">Browser wallet for Stellar</span>
+              </MenuItem>
+              {w.devAccounts.length > 0 && (
+                <>
+                  <p className="px-3 pt-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted">
+                    Dev accounts (local only)
+                  </p>
+                  {w.devAccounts.map((a) => (
+                    <MenuItem
+                      key={a.address}
+                      onClick={() => {
+                        w.connectDev(a.address);
+                        setOpen(false);
+                      }}
+                    >
+                      <span className="font-medium capitalize">{a.label}</span>
+                      <span className="block font-mono text-xs text-muted">{shortAddress(a.address, 6)}</span>
+                    </MenuItem>
+                  ))}
+                </>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {w.error && !open && (
+        <div className="absolute right-0 z-20 mt-2 w-72 rounded-lg bg-bad-soft px-3 py-2 text-xs text-bad">{w.error}</div>
+      )}
+    </div>
+  );
+}
+
+function MenuItem({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-ink/5">
+      {children}
+    </button>
+  );
+}
