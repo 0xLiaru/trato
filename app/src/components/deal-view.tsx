@@ -16,6 +16,7 @@ import {
   type RunAction,
 } from "@/components/escrow";
 import { StatusBadge } from "@/components/status";
+import { Timeline } from "@/components/timeline";
 import { Address, Badge, Button, Card, CountryMark, Field, inputClass, Notice, Skeleton, TxLink } from "@/components/ui";
 import { currencyInfo, SOURCE_LABEL } from "@/lib/config";
 import { formatDateTime, formatInvoice, formatPerUsd, formatUsdc, timeAgo, timeLeft, toHex } from "@/lib/format";
@@ -205,6 +206,8 @@ export function DealView({ idParam }: { idParam: string }) {
               ))}
             </ol>
           </Card>
+
+          <Timeline deal={deal} version={version} />
 
           <VerifyDocument deal={deal} />
         </div>
