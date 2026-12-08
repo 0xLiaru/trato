@@ -243,6 +243,7 @@ export function DealView({ idParam }: { idParam: string }) {
                   configured={configured}
                   busy={busy}
                   run={run}
+                  version={version}
                   linkEscrow={async (escrowId) =>
                     submit(await writeClient(me!, sign).link_escrow({ deal_id: deal.id, caller: me!, escrow: escrowId }))
                   }

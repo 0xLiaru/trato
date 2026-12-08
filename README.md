@@ -97,9 +97,10 @@ npm run dev                # web app on http://localhost:3000 (see app/README.md
 - [x] Soroban deal contract with on-chain FX rate lock (16 tests)
 - [x] FX proxy oracle + mainnet relayer for TRY, CLP, COP, PEN (6 tests)
 - [x] Testnet deployment
-- [ ] Trustless Work escrow integration
+- [x] Trustless Work escrow integration (deploy, fund, deliver, approve, release, dispute, resolve)
 - [x] Web app: create deal with live quote, accept, re-quote, cancel, stamp and verify documents
-- [ ] Web app: fund and release milestones through the escrow
+- [x] Web app: fund and release milestones through the escrow
+  - End-to-end on testnet: deal #2 (500,000 TRY → 9,795.10 USDC), escrow [`CBESJP…LBJRJL`](https://stellar.expert/explorer/testnet/contract/CBESJPGRVBCJBGXSGSLXYMD7YVEC37ZOJM2K45MI7TMFBF2ICZLBJRJL): milestone 1 approved and paid, milestone 2 disputed and split 50/50 by the arbiter, deal completed
 - [ ] Passkey sign-in
 - [ ] English and Spanish UI
 - [ ] Live demo

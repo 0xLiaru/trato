@@ -25,6 +25,9 @@ import { addUsdcTrustline, buyTestUsdc, usdcStatus, type UsdcStatus } from "@/li
 import type { Deal } from "@/lib/trato";
 import { Badge, Button, Notice } from "./ui";
 
+/** Trustless Work protocol fee, observed on testnet payouts. */
+const TW_FEE_PCT = 0.3;
+
 export type Role = "seller" | "buyer" | "arbiter" | null;
 
 /** Runs one user action: busy flag, error text and a reload afterwards are handled by the caller. */
@@ -80,6 +83,7 @@ export function EscrowSetup({
   busy,
   run,
   linkEscrow,
+  version,
 }: {
   deal: Deal;
   role: Role;
@@ -89,9 +93,13 @@ export function EscrowSetup({
   busy: string | null;
   run: RunAction;
   linkEscrow: (escrowId: string) => Promise<unknown>;
+  version: number;
 }) {
   const [created, setCreated] = useState<string | null>(null);
+  const seller = useUsdc(deal.seller, version);
+  const buyer = useUsdc(deal.buyer, version);
   const canAct = (role === "seller" || role === "buyer") && !!me;
+  const ready = !!seller?.hasTrustline && !!buyer?.hasTrustline;
 
   if (!canAct) {
     return <p className="mt-3 text-sm text-muted">Terms accepted. Waiting for the seller or buyer to open the escrow.</p>;
@@ -109,6 +117,10 @@ export function EscrowSetup({
         Opens a Trustless Work multi-release escrow with the locked USDC amounts, then links it to this deal. Two
         signatures.
       </p>
+      <ul className="space-y-2 text-sm">
+        <TrustlineCheck label="Seller can receive USDC" party="seller" status={seller} role={role} me={me} sign={sign} busy={busy} run={run} />
+        <TrustlineCheck label="Buyer holds USDC" party="buyer" status={buyer} role={role} me={me} sign={sign} busy={busy} run={run} />
+      </ul>
       <ol className="space-y-1 text-xs text-muted">
         <li>{created ? "✓" : "1."} Deploy escrow (Trustless Work)</li>
         <li>2. Link escrow to deal (Trato contract)</li>
@@ -116,7 +128,7 @@ export function EscrowSetup({
       <Button
         className="w-full"
         busy={busy === "Open escrow"}
-        disabled={configured === null}
+        disabled={configured === null || (!created && !ready)}
         onClick={() =>
           run("Open escrow", async () => {
             const id = created ?? (await deployEscrow(deal, me!, sign));
@@ -133,6 +145,47 @@ export function EscrowSetup({
         </p>
       )}
     </div>
+  );
+}
+
+function TrustlineCheck({
+  label,
+  party,
+  status,
+  role,
+  me,
+  sign,
+  busy,
+  run,
+}: {
+  label: string;
+  party: "seller" | "buyer";
+  status: UsdcStatus | null;
+  role: Role;
+  me: string | null;
+  sign: SignTransaction;
+  busy: string | null;
+  run: RunAction;
+}) {
+  if (!status) return <li className="text-xs text-muted">Checking {party}…</li>;
+  if (status.hasTrustline) return <li className="text-xs text-ok">✓ {label}</li>;
+  const mine = role === party && !!me;
+  return (
+    <li className="space-y-2">
+      <p className="text-xs text-warn">
+        {mine ? "Your account needs a USDC trustline first." : `Waiting for the ${party} to add a USDC trustline.`}
+      </p>
+      {mine && status.exists && (
+        <Button
+          variant="secondary"
+          className="w-full"
+          busy={busy === "Add trustline"}
+          onClick={() => run("Add trustline", () => addUsdcTrustline(me!, sign))}
+        >
+          Add USDC trustline
+        </Button>
+      )}
+    </li>
   );
 }
 
@@ -183,7 +236,7 @@ export function EscrowFunding({
           In escrow now: <span className="num">{balance.toLocaleString("en-US", { maximumFractionDigits: 2 })} USDC</span>
           {released > 0 && (
             <>
-              {" · "}paid out: <span className="num">{released.toLocaleString("en-US", { maximumFractionDigits: 2 })} USDC</span>
+              {" · "}distributed: <span className="num">{released.toLocaleString("en-US", { maximumFractionDigits: 2 })} USDC</span>
             </>
           )}
         </p>
@@ -195,6 +248,9 @@ export function EscrowFunding({
         ) : (
           <Badge tone="bad">Escrow terms differ from the deal</Badge>
         )}
+        <p className="mt-2 text-xs text-muted">
+          Trustless Work keeps a {TW_FEE_PCT}% protocol fee on each payout; Trato adds no fee.
+        </p>
       </div>
 
       {role === "buyer" && me && missing > 0 && (
@@ -337,7 +393,7 @@ export function MilestoneEscrow({
   const stage = stageOf(m);
   const funded = (escrow.balance ?? 0) + 1e-7 >= m.amount || stage === "released" || stage === "resolved";
   const evidence = deal.milestones[index]?.evidence;
-  const key = (a: string) => `${a} ${index}`;
+  const key = (a: string) => `${a} · milestone ${index + 1}`;
 
   const buttons: React.ReactNode[] = [];
   if (me && role === "seller" && stage === "pending") {

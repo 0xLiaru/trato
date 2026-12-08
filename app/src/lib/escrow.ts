@@ -28,12 +28,13 @@ export interface EscrowInfo {
     releaseSigner: string;
     disputeResolver: string;
   };
-  trustline: { address: string; name?: string };
+  trustline: { address: string; symbol?: string; name?: string };
 }
 
 interface TwResponse {
   status?: "SUCCESS" | "FAILED";
   message?: string | string[];
+  details?: unknown;
   unsignedTransaction?: string;
   contractId?: string;
   escrow?: EscrowInfo;
@@ -54,7 +55,8 @@ async function call(path: string, body?: unknown): Promise<TwResponse> {
   }
   if (!res.ok || data.status === "FAILED") {
     const msg = Array.isArray(data.message) ? data.message.join("; ") : data.message;
-    throw new Error(`Trustless Work: ${msg ?? `HTTP ${res.status}`}`);
+    const details = data.details ? ` (${JSON.stringify(data.details)})` : "";
+    throw new Error(`Trustless Work: ${msg ?? `HTTP ${res.status}`}${details}`);
   }
   return data;
 }
@@ -113,7 +115,7 @@ export async function deployEscrow(deal: Deal, signer: string, sign: SignTransac
       amount: usdcToNumber(m.usdc_amount),
       receiver: deal.seller,
     })),
-    trustline: { address: USDC.contract },
+    trustline: { address: USDC.issuer, symbol: USDC.code },
   };
   const res = await signAndSend("deployer/multi-release", body, signer, sign);
   if (!res.contractId) throw new Error("Trustless Work did not return the escrow contract id.");
@@ -122,7 +124,7 @@ export async function deployEscrow(deal: Deal, signer: string, sign: SignTransac
 
 export async function getEscrow(contractId: string): Promise<EscrowInfo | null> {
   const data = (await call(
-    `helper/get-escrow-by-contract-ids?contractIds=${encodeURIComponent(contractId)}&validateOnChain=true`,
+    `helper/get-escrow-by-contract-ids?contractIds%5B%5D=${encodeURIComponent(contractId)}&validateOnChain=true`,
   )) as unknown;
   const list = Array.isArray(data) ? (data as EscrowInfo[]) : [];
   return list[0] ?? null;
@@ -177,7 +179,7 @@ export const resolveDispute = (
 export function matchesDeal(escrow: EscrowInfo, deal: Deal): boolean {
   const r = escrow.roles;
   if (r.approver !== deal.buyer || r.serviceProvider !== deal.seller || r.disputeResolver !== deal.arbiter) return false;
-  if (escrow.trustline.address !== USDC.contract) return false;
+  if (escrow.trustline.address !== USDC.contract && escrow.trustline.address !== USDC.issuer) return false;
   if (escrow.milestones.length !== deal.milestones.length) return false;
   return escrow.milestones.every(
     (m, i) =>

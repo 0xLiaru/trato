@@ -25,3 +25,15 @@ npm run build
 ```bash
 NEXT_PUBLIC_DEV_ACCOUNTS=seller:S...,buyer:S...,arbiter:S...
 ```
+
+## Escrow
+
+Milestone escrow runs on [Trustless Work](https://www.trustlesswork.com) multi-release escrows. The app calls the API through a server route (`/api/tw/...`) so the API key never reaches the browser; wallets only sign the unsigned transactions it returns.
+
+Add a testnet key (from dapp.trustlesswork.com) to `app/.env.local`:
+
+```
+TRUSTLESS_WORK_API_KEY=...
+```
+
+Before the escrow opens, seller and buyer each add a USDC trustline from the deal page. On testnet the buyer can swap XLM for test USDC on the DEX in one click. Trustless Work keeps a 0.3% protocol fee per payout; Trato adds none.
