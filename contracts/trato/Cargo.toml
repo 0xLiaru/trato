@@ -1,0 +1,16 @@
+[package]
+name = "trato"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Trato deal registry: local-currency invoices with an on-chain FX rate lock (Reflector) and milestone terms for USDC escrow."
+
+[lib]
+crate-type = ["lib", "cdylib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
