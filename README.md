@@ -6,7 +6,7 @@ Trato is a cross-border trade payment app built on [Stellar](https://stellar.org
 
 **Live demo (Stellar testnet): https://trato-alpha.vercel.app**
 
-> 🚧 Work in progress: being built during the hackathon (Dec 8 – 20, 2026).
+Submission notes and the demo video script are in [`docs/`](docs/).
 
 ## The problem
 
@@ -17,7 +17,10 @@ South America has no common currency. A Chilean exporter selling to Peru or Braz
 1. **Invoice in local currency.** The seller creates a deal in their own currency (for example 5,000,000 CLP).
 2. **Rate locked on-chain.** A Soroban contract reads the FX rate from the [Reflector](https://reflector.network) oracle and locks the USDC amount, so neither side carries currency risk.
 3. **Milestone escrow.** The buyer funds the deal in USDC. Funds are held in a [Trustless Work](https://www.trustlesswork.com) escrow and released per milestone (for example 30% on shipment, 70% on delivery), with an arbiter for disputes.
-4. **No seed phrases.** Users sign in with passkeys (Face ID or fingerprint) via [Passkey Kit](https://github.com/kalepail/passkey-kit).
+4. **No seed phrases.** Users sign in with a passkey (Face ID, Touch ID or Windows Hello). The Stellar key is derived from the passkey with WebAuthn PRF, so there is no extension and nothing to write down.
+5. **Proof of delivery.** Shipping documents are hashed in the browser and the SHA-256 is stamped on the deal, so anyone can later verify a file.
+
+Trato charges 0.5% of each escrowed deal as the platform fee, paid out by the escrow on release (Trustless Work adds its own 0.3%).
 
 Supported invoice currencies: ARS, CLP, COP, BRL, PEN, MXN, TRY.
 
@@ -28,7 +31,7 @@ Supported invoice currencies: ARS, CLP, COP, BRL, PEN, MXN, TRY.
 | Soroban | Deal registry contract: invoice, milestones, locked FX rate |
 | Reflector | On-chain FX rates (local currency to USD), read by the contract |
 | Trustless Work | Milestone-based USDC escrow |
-| Passkey Kit | Seedless smart-wallet onboarding |
+| WebAuthn passkeys (PRF) | Seedless sign-in: the Stellar key is derived from the passkey |
 | USDC on Stellar | Settlement asset |
 
 ## Architecture
@@ -104,7 +107,7 @@ npm run dev                # web app on http://localhost:3000 (see app/README.md
 - [x] Web app: fund and release milestones through the escrow
   - End-to-end on testnet: deal #2 (500,000 TRY → 9,795.10 USDC), escrow [`CBESJP…LBJRJL`](https://stellar.expert/explorer/testnet/contract/CBESJPGRVBCJBGXSGSLXYMD7YVEC37ZOJM2K45MI7TMFBF2ICZLBJRJL): milestone 1 approved and paid, milestone 2 disputed and split 50/50 by the arbiter, deal completed
 - [x] Passkey sign-in (Stellar account derived from the passkey via WebAuthn PRF; no extension, no seed phrase)
-- [ ] English and Spanish UI
+- [x] English and Spanish UI
 - [x] Live demo on Vercel: https://trato-alpha.vercel.app
 
 ## License
