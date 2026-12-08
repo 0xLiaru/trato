@@ -31,3 +31,6 @@ test_snapshots/
 
 # Vercel project link (local)
 .vercel
+
+# Demo recordings (published on YouTube)
+*.webm
