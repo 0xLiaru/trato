@@ -8,7 +8,7 @@ Copy-ready answers for the submission form.
 | Challenge | Build Your Bridge (cross-border payments, LatAm + Türkiye) |
 | Repository | https://github.com/0xLiaru/trato |
 | Live demo | https://trato-alpha.vercel.app |
-| Demo video | _(add the link after uploading; script in [DEMO-SCRIPT.md](DEMO-SCRIPT.md))_ |
+| Demo video | https://youtu.be/8MebDxlfi1Q |
 | Builder profile | https://demo.stellarpassport.xyz/builder/0xLiaru |
 | GitHub | https://github.com/0xLiaru |
 

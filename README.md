@@ -6,6 +6,8 @@ Trato is a cross-border trade payment app built on [Stellar](https://stellar.org
 
 **Live demo (Stellar testnet): https://trato-alpha.vercel.app**
 
+**Demo video (3 min): https://youtu.be/8MebDxlfi1Q**
+
 Submission notes and the demo video script are in [`docs/`](docs/).
 
 ## The problem
@@ -109,6 +111,7 @@ npm run dev                # web app on http://localhost:3000 (see app/README.md
 - [x] Passkey sign-in (Stellar account derived from the passkey via WebAuthn PRF; no extension, no seed phrase)
 - [x] English and Spanish UI
 - [x] Live demo on Vercel: https://trato-alpha.vercel.app
+- [x] Demo video: https://youtu.be/8MebDxlfi1Q
 
 ## License
 
