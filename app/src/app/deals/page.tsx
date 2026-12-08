@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/status";
 import { Card, CountryMark, Notice, Skeleton } from "@/components/ui";
 import { currencyInfo } from "@/lib/config";
 import { formatInvoice, formatUsdc, shortAddress, timeAgo, toNumber } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { describeError, listDeals, type Deal } from "@/lib/trato";
 import { useWallet } from "@/lib/wallet";
 
@@ -16,6 +17,7 @@ export default function DealsPage() {
   const [deals, setDeals] = useState<Deal[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("mine");
+  const t = useT();
 
   useEffect(() => {
     listDeals()
@@ -33,8 +35,8 @@ export default function DealsPage() {
     <div className="mx-auto max-w-6xl px-6 py-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Deals</h1>
-          <p className="mt-2 text-muted">Every deal lives on the Trato contract on Stellar testnet.</p>
+          <h1 className="text-3xl font-semibold tracking-tight">{t("Deals")}</h1>
+          <p className="mt-2 text-muted">{t("Every deal lives on the Trato contract on Stellar testnet.")}</p>
         </div>
         <div className="flex items-center gap-3">
           {me && (
@@ -45,7 +47,7 @@ export default function DealsPage() {
                   onClick={() => setFilter(f)}
                   className={`rounded-md px-3 py-1.5 ${filter === f ? "bg-ink text-white" : "text-muted hover:text-ink"}`}
                 >
-                  {f === "mine" ? "My deals" : "All deals"}
+                  {t(f === "mine" ? "My deals" : "All deals")}
                 </button>
               ))}
             </div>
@@ -54,7 +56,7 @@ export default function DealsPage() {
             href="/deals/new"
             className="rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white hover:bg-accent-strong"
           >
-            New deal
+            {t("New deal")}
           </Link>
         </div>
       </div>
@@ -63,7 +65,7 @@ export default function DealsPage() {
 
       <div className="mt-6">
         {error ? (
-          <Notice tone="bad">{error}</Notice>
+          <Notice tone="bad">{t(error)}</Notice>
         ) : !deals ? (
           <div className="space-y-3">
             {[0, 1, 2].map((i) => (
@@ -73,10 +75,10 @@ export default function DealsPage() {
         ) : shown.length === 0 ? (
           <Card className="text-center">
             <p className="text-muted">
-              {effective === "mine" ? "You are not part of any deal yet." : "No deals yet."}
+              {t(effective === "mine" ? "You are not part of any deal yet." : "No deals yet.")}
             </p>
             <Link href="/deals/new" className="mt-3 inline-block text-sm font-medium text-accent">
-              Create the first one →
+              {t("Create the first one")} →
             </Link>
           </Card>
         ) : (
@@ -98,9 +100,10 @@ export default function DealsPage() {
                         <span className="truncate">{d.reference}</span>
                       </p>
                       <p className="mt-1 text-xs text-muted">
-                        {role ? `You: ${role} · ` : ""}
-                        {info.name} · {d.milestones.length} milestone{d.milestones.length === 1 ? "" : "s"} ·{" "}
-                        {shortAddress(d.seller)} → {shortAddress(d.buyer)} · {timeAgo(d.created_at)}
+                        {role ? `${t("You: {role}", { role: t(role) })} · ` : ""}
+                        {t(info.name)} ·{" "}
+                        {t(d.milestones.length === 1 ? "{n} milestone" : "{n} milestones", { n: d.milestones.length })} ·{" "}
+                        {shortAddress(d.seller)} → {shortAddress(d.buyer)} · {t(timeAgo(d.created_at))}
                       </p>
                       <StageBar status={d.status.tag} />
                     </div>
@@ -126,7 +129,8 @@ const STAGES = ["Proposed", "Accepted", "Active", "Completed"] as const;
 const STAGE_LABEL = ["Quote locked", "Accepted", "In escrow", "Completed"];
 
 function StageBar({ status }: { status: Deal["status"]["tag"] }) {
-  if (status === "Cancelled") return <p className="mt-2 text-[11px] text-muted">Cancelled</p>;
+  const t = useT();
+  if (status === "Cancelled") return <p className="mt-2 text-[11px] text-muted">{t("Cancelled")}</p>;
   const current = STAGES.indexOf(status);
   return (
     <div className="mt-2.5 grid max-w-md grid-cols-4 gap-1">
@@ -136,7 +140,7 @@ function StageBar({ status }: { status: Deal["status"]["tag"] }) {
         return (
           <div key={label}>
             <div className={`h-1 rounded-full ${done ? "bg-ok" : active ? "bg-accent" : "bg-line"}`} />
-            <p className={`mt-1 hidden text-[10px] sm:block ${done || active ? "text-ink/70" : "text-muted/70"}`}>{label}</p>
+            <p className={`mt-1 hidden text-[10px] sm:block ${done || active ? "text-ink/70" : "text-muted/70"}`}>{t(label)}</p>
           </div>
         );
       })}
@@ -145,24 +149,25 @@ function StageBar({ status }: { status: Deal["status"]["tag"] }) {
 }
 
 function Summary({ deals }: { deals: Deal[] }) {
+  const t = useT();
   const usdc = (list: Deal[]) =>
     list.reduce((s, d) => s + toNumber(d.usdc_amount, 7), 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
   const by = (...tags: Deal["status"]["tag"][]) => deals.filter((d) => tags.includes(d.status.tag));
   const live = by("Proposed", "Accepted", "Active", "Completed");
   const currencies = new Set(live.map((d) => d.currency));
   const tiles = [
-    { label: "Volume", value: `${usdc(live)} USDC`, hint: `${live.length} deals · ${currencies.size} currenc${currencies.size === 1 ? "y" : "ies"}` },
-    { label: "Waiting for buyer", value: String(by("Proposed").length), hint: "Quote locked, not accepted yet" },
-    { label: "In progress", value: String(by("Accepted", "Active").length), hint: `${usdc(by("Accepted", "Active"))} USDC` },
-    { label: "Completed", value: String(by("Completed").length), hint: `${usdc(by("Completed"))} USDC settled` },
+    { label: t("Volume"), value: `${usdc(live)} USDC`, hint: t(currencies.size === 1 ? "{n} deals · {c} currency" : "{n} deals · {c} currencies", { n: live.length, c: currencies.size }) },
+    { label: t("Waiting for buyer"), value: String(by("Proposed").length), hint: t("Quote locked, not accepted yet") },
+    { label: t("In progress"), value: String(by("Accepted", "Active").length), hint: `${usdc(by("Accepted", "Active"))} USDC` },
+    { label: t("Completed"), value: String(by("Completed").length), hint: t("{amount} USDC settled", { amount: usdc(by("Completed")) }) },
   ];
   return (
     <div className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line lg:grid-cols-4">
-      {tiles.map((t) => (
-        <div key={t.label} className="bg-card px-5 py-4">
-          <p className="text-xs text-muted">{t.label}</p>
-          <p className="num mt-1 text-xl font-semibold tracking-tight">{t.value}</p>
-          <p className="mt-0.5 text-[11px] text-muted">{t.hint}</p>
+      {tiles.map((tile) => (
+        <div key={tile.label} className="bg-card px-5 py-4">
+          <p className="text-xs text-muted">{tile.label}</p>
+          <p className="num mt-1 text-xl font-semibold tracking-tight">{tile.value}</p>
+          <p className="mt-0.5 text-[11px] text-muted">{tile.hint}</p>
         </div>
       ))}
     </div>

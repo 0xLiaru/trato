@@ -21,6 +21,7 @@ import {
 } from "@/lib/escrow";
 import { feeBreakdown, NETWORK, PLATFORM_FEE_BPS, TW_FEE_BPS } from "@/lib/config";
 import { formatUsdc, toHex } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { addUsdcTrustline, buyTestUsdc, usdcStatus, type UsdcStatus } from "@/lib/usdc";
 import type { Deal } from "@/lib/trato";
 import { Badge, Button, Notice } from "./ui";
@@ -97,30 +98,30 @@ export function EscrowSetup({
   const buyer = useUsdc(deal.buyer, version);
   const canAct = (role === "seller" || role === "buyer") && !!me;
   const ready = !!seller?.hasTrustline && !!buyer?.hasTrustline;
+  const t = useT();
 
   if (!canAct) {
-    return <p className="mt-3 text-sm text-muted">Terms accepted. Waiting for the seller or buyer to open the escrow.</p>;
+    return <p className="mt-3 text-sm text-muted">{t("Terms accepted. Waiting for the seller or buyer to open the escrow.")}</p>;
   }
   if (configured === false) {
     return (
       <Notice tone="warn">
-        Escrow API is not configured on this server (missing Trustless Work API key).
+        {t("Escrow API is not configured on this server (missing Trustless Work API key).")}
       </Notice>
     );
   }
   return (
     <div className="mt-3 space-y-3">
       <p className="text-sm text-muted">
-        Opens a Trustless Work multi-release escrow with the locked USDC amounts, then links it to this deal. Two
-        signatures.
+        {t("Opens a Trustless Work multi-release escrow with the locked USDC amounts, then links it to this deal. Two signatures.")}
       </p>
       <ul className="space-y-2 text-sm">
-        <TrustlineCheck label="Seller can receive USDC" party="seller" status={seller} role={role} me={me} sign={sign} busy={busy} run={run} />
-        <TrustlineCheck label="Buyer holds USDC" party="buyer" status={buyer} role={role} me={me} sign={sign} busy={busy} run={run} />
+        <TrustlineCheck label={t("Seller can receive USDC")} party="seller" status={seller} role={role} me={me} sign={sign} busy={busy} run={run} />
+        <TrustlineCheck label={t("Buyer holds USDC")} party="buyer" status={buyer} role={role} me={me} sign={sign} busy={busy} run={run} />
       </ul>
       <ol className="space-y-1 text-xs text-muted">
-        <li>{created ? "✓" : "1."} Deploy escrow (Trustless Work)</li>
-        <li>2. Link escrow to deal (Trato contract)</li>
+        <li>{created ? "✓" : "1."} {t("Deploy escrow (Trustless Work)")}</li>
+        <li>2. {t("Link escrow to deal (Trato contract)")}</li>
       </ol>
       <Button
         className="w-full"
@@ -134,11 +135,11 @@ export function EscrowSetup({
           })
         }
       >
-        {created ? "Link escrow to deal" : "Open escrow"}
+        {t(created ? "Link escrow to deal" : "Open escrow")}
       </Button>
       {created && (
         <p className="break-all font-mono text-xs text-muted">
-          Escrow {created} deployed; linking it is the remaining step.
+          {t("Escrow {id} deployed; linking it is the remaining step.", { id: created })}
         </p>
       )}
     </div>
@@ -164,13 +165,14 @@ function TrustlineCheck({
   busy: string | null;
   run: RunAction;
 }) {
-  if (!status) return <li className="text-xs text-muted">Checking {party}…</li>;
+  const t = useT();
+  if (!status) return <li className="text-xs text-muted">{t(party === "seller" ? "Checking seller…" : "Checking buyer…")}</li>;
   if (status.hasTrustline) return <li className="text-xs text-ok">✓ {label}</li>;
   const mine = role === party && !!me;
   return (
     <li className="space-y-2">
       <p className="text-xs text-warn">
-        {mine ? "Your account needs a USDC trustline first." : `Waiting for the ${party} to add a USDC trustline.`}
+        {t(mine ? "Your account needs a USDC trustline first." : party === "seller" ? "Waiting for the seller to add a USDC trustline." : "Waiting for the buyer to add a USDC trustline.")}
       </p>
       {mine && status.exists && (
         <Button
@@ -179,7 +181,7 @@ function TrustlineCheck({
           busy={busy === "Add trustline"}
           onClick={() => run("Add trustline", () => addUsdcTrustline(me!, sign))}
         >
-          Add USDC trustline
+          {t("Add USDC trustline")}
         </Button>
       )}
     </li>
@@ -216,12 +218,13 @@ export function EscrowFunding({
   const missing = Math.max(0, +(total - funded).toFixed(7));
   const pct = total > 0 ? Math.round((funded / total) * 100) : 0;
   const ok = matchesDeal(escrow, deal);
+  const t = useT();
 
   return (
     <div className="mt-3 space-y-4">
       <div>
         <div className="flex items-baseline justify-between text-sm">
-          <span className="text-muted">Funded</span>
+          <span className="text-muted">{t("Funded")}</span>
           <span className="num font-medium">
             {funded.toLocaleString("en-US", { maximumFractionDigits: 2 })} / {formatUsdc(deal.usdc_amount)}
           </span>
@@ -230,10 +233,10 @@ export function EscrowFunding({
           <div className="h-full rounded-full bg-ok transition-all" style={{ width: `${pct}%` }} />
         </div>
         <p className="mt-2 text-xs text-muted">
-          In escrow now: <span className="num">{balance.toLocaleString("en-US", { maximumFractionDigits: 2 })} USDC</span>
+          {t("In escrow now:")} <span className="num">{balance.toLocaleString("en-US", { maximumFractionDigits: 2 })} USDC</span>
           {released > 0 && (
             <>
-              {" · "}distributed: <span className="num">{released.toLocaleString("en-US", { maximumFractionDigits: 2 })} USDC</span>
+              {" · "}{t("distributed:")} <span className="num">{released.toLocaleString("en-US", { maximumFractionDigits: 2 })} USDC</span>
             </>
           )}
         </p>
@@ -241,9 +244,9 @@ export function EscrowFunding({
 
       <div>
         {ok ? (
-          <Badge tone="ok">✓ Escrow matches the locked terms</Badge>
+          <Badge tone="ok">✓ {t("Escrow matches the locked terms")}</Badge>
         ) : (
-          <Badge tone="bad">Escrow terms differ from the deal</Badge>
+          <Badge tone="bad">{t("Escrow terms differ from the deal")}</Badge>
         )}
         <FeeTable deal={deal} escrow={escrow} />
       </div>
@@ -263,27 +266,27 @@ export function EscrowFunding({
               disabled={!usdc || usdc.usdc + 1e-7 < missing}
               onClick={() => run("Fund escrow", () => fundEscrow(escrow.contractId ?? deal.escrow!, missing, me, sign))}
             >
-              Fund escrow · {missing.toLocaleString("en-US", { maximumFractionDigits: 2 })} USDC
+              {t("Fund escrow")} · {missing.toLocaleString("en-US", { maximumFractionDigits: 2 })} USDC
             </Button>
           }
         />
       )}
       {role === "seller" && me && usdc && !usdc.hasTrustline && (
         <div className="space-y-2">
-          <Notice tone="warn">Add a USDC trustline so this account can receive milestone payments.</Notice>
+          <Notice tone="warn">{t("Add a USDC trustline so this account can receive milestone payments.")}</Notice>
           <Button
             variant="secondary"
             className="w-full"
             busy={busy === "Add trustline"}
             onClick={() => run("Add trustline", () => addUsdcTrustline(me, sign))}
           >
-            Add USDC trustline
+            {t("Add USDC trustline")}
           </Button>
         </div>
       )}
       {role === "seller" && usdc?.hasTrustline && (
         <p className="text-xs text-muted">
-          Your USDC balance: <span className="num">{usdc.usdc.toLocaleString("en-US", { maximumFractionDigits: 2 })}</span>
+          {t("Your USDC balance:")} <span className="num">{usdc.usdc.toLocaleString("en-US", { maximumFractionDigits: 2 })}</span>
         </p>
       )}
     </div>
@@ -295,13 +298,14 @@ function FeeTable({ deal, escrow }: { deal: Deal; escrow: EscrowInfo }) {
   const bps = Math.round((escrow.platformFee ?? PLATFORM_FEE_BPS / 100) * 100);
   const f = feeBreakdown(deal.usdc_amount, bps);
   const tratoPct = (bps / 100).toString();
+  const t = useT();
   return (
     <dl className="mt-3 space-y-1 rounded-lg bg-paper px-3 py-2.5 text-xs">
-      <FeeRow label="Escrowed by the buyer" value={formatUsdc(f.gross)} />
-      <FeeRow label={`Trato fee (${tratoPct}%)`} value={`− ${formatUsdc(f.trato)}`} muted />
-      <FeeRow label={`Trustless Work fee (${TW_FEE_BPS / 100}%)`} value={`− ${formatUsdc(f.escrow)}`} muted />
+      <FeeRow label={t("Escrowed by the buyer")} value={formatUsdc(f.gross)} />
+      <FeeRow label={t("Trato fee ({pct}%)", { pct: tratoPct })} value={`− ${formatUsdc(f.trato)}`} muted />
+      <FeeRow label={t("Trustless Work fee ({pct}%)", { pct: TW_FEE_BPS / 100 })} value={`− ${formatUsdc(f.escrow)}`} muted />
       <div className="border-t border-line pt-1">
-        <FeeRow label="Seller receives" value={formatUsdc(f.net)} strong />
+        <FeeRow label={t("Seller receives")} value={formatUsdc(f.net)} strong />
       </div>
     </dl>
   );
@@ -333,13 +337,14 @@ function UsdcReadiness({
   run: RunAction;
   action: React.ReactNode;
 }) {
-  if (!usdc) return <p className="text-xs text-muted">Checking your USDC balance…</p>;
+  const t = useT();
+  if (!usdc) return <p className="text-xs text-muted">{t("Checking your USDC balance…")}</p>;
   if (!usdc.exists)
     return (
       <Notice tone="warn">
-        This account is not on testnet yet.{" "}
+        {t("This account is not on testnet yet.")}{" "}
         <a className="underline" href={`https://friendbot.stellar.org/?addr=${me}`} target="_blank" rel="noreferrer">
-          Fund it with Friendbot
+          {t("Fund it with Friendbot")}
         </a>
         .
       </Notice>
@@ -352,14 +357,14 @@ function UsdcReadiness({
         busy={busy === "Add trustline"}
         onClick={() => run("Add trustline", () => addUsdcTrustline(me, sign))}
       >
-        Step 1 · Add USDC trustline
+        {t("Step 1 · Add USDC trustline")}
       </Button>
     );
   const short = Math.max(0, +(need - usdc.usdc).toFixed(7));
   return (
     <div className="space-y-2">
       <p className="text-xs text-muted">
-        Your USDC: <span className="num font-medium text-ink">{usdc.usdc.toLocaleString("en-US", { maximumFractionDigits: 2 })}</span>
+        {t("Your USDC:")} <span className="num font-medium text-ink">{usdc.usdc.toLocaleString("en-US", { maximumFractionDigits: 2 })}</span>
       </p>
       {short > 0 && (
         <Button
@@ -368,7 +373,7 @@ function UsdcReadiness({
           busy={busy === "Get test USDC"}
           onClick={() => run("Get test USDC", () => buyTestUsdc(me, Math.ceil(short * 100) / 100, sign))}
         >
-          Get {(Math.ceil(short * 100) / 100).toLocaleString("en-US")} test USDC (swap XLM on testnet DEX)
+          {t("Get {amount} test USDC (swap XLM on testnet DEX)", { amount: (Math.ceil(short * 100) / 100).toLocaleString("en-US") })}
         </Button>
       )}
       {action}
@@ -409,6 +414,7 @@ export function MilestoneEscrow({
   const m: EscrowMilestone | undefined = escrow.milestones[index];
   const contractId = escrow.contractId ?? deal.escrow!;
   const [toSeller, setToSeller] = useState(50);
+  const t = useT();
   if (!m) return null;
 
   const stage = stageOf(m);
@@ -437,7 +443,7 @@ export function MilestoneEscrow({
           )
         }
       >
-        Mark delivered
+        {t("Mark delivered")}
       </Button>,
     );
   }
@@ -454,21 +460,21 @@ export function MilestoneEscrow({
           })
         }
       >
-        Approve and pay {formatUsdc(BigInt(Math.round(m.amount * 1e7)))}
+        {t("Approve and pay")} {formatUsdc(BigInt(Math.round(m.amount * 1e7)))}
       </Button>,
     );
   }
   if (me && role === "buyer" && stage === "approved") {
     buttons.push(
       <Button key="release" busy={busy === key("Release")} disabled={!funded} onClick={() => run(key("Release"), () => releaseMilestone(contractId, index, me, sign))}>
-        Release payment
+        {t("Release payment")}
       </Button>,
     );
   }
   if (me && (role === "seller" || role === "buyer") && (stage === "pending" || stage === "done" || stage === "approved") && funded) {
     buttons.push(
       <Button key="dispute" variant="danger" busy={busy === key("Dispute")} onClick={() => run(key("Dispute"), () => disputeMilestone(contractId, index, me, sign))}>
-        Open dispute
+        {t("Open dispute")}
       </Button>,
     );
   }
@@ -476,14 +482,14 @@ export function MilestoneEscrow({
   return (
     <div className="mt-3 space-y-3 border-t border-line pt-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={STAGE[stage].tone}>{STAGE[stage].label}</Badge>
-        {!funded && stage === "pending" && <span className="text-xs text-muted">escrow not funded yet</span>}
+        <Badge tone={STAGE[stage].tone}>{t(STAGE[stage].label)}</Badge>
+        {!funded && stage === "pending" && <span className="text-xs text-muted">{t("escrow not funded yet")}</span>}
       </div>
       {buttons.length > 0 && <div className="flex flex-wrap gap-2">{buttons}</div>}
 
       {me && role === "arbiter" && stage === "disputed" && (
         <div className="space-y-2 rounded-lg bg-paper p-3">
-          <p className="text-sm font-medium">Resolve dispute</p>
+          <p className="text-sm font-medium">{t("Resolve dispute")}</p>
           <input
             type="range"
             min={0}
@@ -493,8 +499,12 @@ export function MilestoneEscrow({
             className="w-full accent-[var(--color-accent)]"
           />
           <p className="num text-xs text-muted">
-            {toSeller}% to seller ({(m.amount * toSeller / 100).toFixed(2)} USDC) · {100 - toSeller}% back to buyer (
-            {(m.amount * (100 - toSeller) / 100).toFixed(2)} USDC)
+            {t("{a}% to seller ({x} USDC) · {b}% back to buyer ({y} USDC)", {
+              a: toSeller,
+              x: ((m.amount * toSeller) / 100).toFixed(2),
+              b: 100 - toSeller,
+              y: ((m.amount * (100 - toSeller)) / 100).toFixed(2),
+            })}
           </p>
           <Button
             busy={busy === key("Resolve")}
@@ -508,7 +518,7 @@ export function MilestoneEscrow({
               return run(key("Resolve"), () => resolveDispute(contractId, index, me, distributions, sign));
             }}
           >
-            Resolve and pay out
+            {t("Resolve and pay out")}
           </Button>
         </div>
       )}

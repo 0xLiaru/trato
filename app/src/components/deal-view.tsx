@@ -20,6 +20,7 @@ import { Timeline } from "@/components/timeline";
 import { Address, Badge, Button, Card, CountryMark, Field, inputClass, Notice, Skeleton, TxLink } from "@/components/ui";
 import { currencyInfo, SOURCE_LABEL } from "@/lib/config";
 import { formatDateTime, formatInvoice, formatPerUsd, formatUsdc, timeAgo, timeLeft, toHex } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { describeError, getDeal, submit, writeClient, type Deal } from "@/lib/trato";
 import { useWallet } from "@/lib/wallet";
 
@@ -67,9 +68,10 @@ export function DealView({ idParam }: { idParam: string }) {
   const configured = useEscrowConfigured();
   const { escrow, error: escrowError, loading: escrowLoading } = useEscrow(deal?.escrow ?? undefined, version);
   const usdc = useUsdc(wallet.address, version);
+  const t = useT();
 
-  if (id === null) return <Shell>Invalid deal id.</Shell>;
-  if (loadError) return <Shell><Notice tone="bad">{loadError}</Notice></Shell>;
+  if (id === null) return <Shell>{t("Invalid deal id.")}</Shell>;
+  if (loadError) return <Shell><Notice tone="bad">{t(loadError)}</Notice></Shell>;
   if (!deal) return <Shell><LoadingDeal /></Shell>;
 
   const me = wallet.address;
@@ -120,24 +122,24 @@ export function DealView({ idParam }: { idParam: string }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <Link href="/deals" className="text-sm text-muted hover:text-ink">
-            ← Deals
+            ← {t("Deals")}
           </Link>
           <h1 className="mt-2 flex flex-wrap items-center gap-3 text-3xl font-semibold tracking-tight">
-            Deal #{deal.id.toString()} <StatusBadge status={status} />
+            {t("Deal #{id}", { id: deal.id.toString() })} <StatusBadge status={status} />
           </h1>
           <p className="mt-2 max-w-2xl text-muted">{deal.reference}</p>
         </div>
-        {role && <Badge tone="accent">You are the {role}</Badge>}
+        {role && <Badge tone="accent">{t("You are the {role}", { role: t(role) })}</Badge>}
       </div>
 
       <Progress deal={deal} />
 
       {lastTx && (
         <Notice tone="ok">
-          {lastTx.label} confirmed on testnet. <TxLink hash={lastTx.hash} />
+          {t("{action} confirmed on testnet.", { action: t(lastTx.label) })} <TxLink hash={lastTx.hash} />
         </Notice>
       )}
-      {actionError && <Notice tone="bad">{actionError}</Notice>}
+      {actionError && <Notice tone="bad">{t(actionError)}</Notice>}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
@@ -145,14 +147,14 @@ export function DealView({ idParam }: { idParam: string }) {
           <Card>
             <div className="grid gap-6 sm:grid-cols-2">
               <div>
-                <p className="text-xs text-muted">Invoice</p>
+                <p className="text-xs text-muted">{t("Invoice")}</p>
                 <p className="num mt-1 text-2xl font-semibold">{formatInvoice(deal.invoice_amount, deal.currency)}</p>
                 <p className="mt-1 flex items-center gap-2 text-sm text-muted">
-                  <CountryMark iso={info.iso} /> {info.name}
+                  <CountryMark iso={info.iso} /> {t(info.name)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-muted">Locked settlement</p>
+                <p className="text-xs text-muted">{t("Locked settlement")}</p>
                 <p className="num mt-1 text-2xl font-semibold text-accent">{formatUsdc(deal.usdc_amount)}</p>
                 <p className="num mt-1 text-sm text-muted">
                   {formatPerUsd(deal.rate, deal.rate_decimals, deal.currency)}
@@ -160,14 +162,14 @@ export function DealView({ idParam }: { idParam: string }) {
               </div>
             </div>
             <dl className="mt-6 grid gap-x-6 gap-y-2 border-t border-line pt-4 text-sm sm:grid-cols-2">
-              <Row label="Rate source">{SOURCE_LABEL[info.source]}</Row>
-              <Row label="Oracle timestamp">{formatDateTime(deal.rate_timestamp)}</Row>
-              <Row label="Created">{formatDateTime(deal.created_at)}</Row>
-              <Row label="Quote">
+              <Row label={t("Rate source")}>{t(SOURCE_LABEL[info.source])}</Row>
+              <Row label={t("Oracle timestamp")}>{formatDateTime(deal.rate_timestamp)}</Row>
+              <Row label={t("Created")}>{formatDateTime(deal.created_at)}</Row>
+              <Row label={t("Quote")}>
                 {status === "Proposed" ? (
-                  <span className={expired ? "text-bad" : ""}>{timeLeft(deal.quote_expires_at, now)}</span>
+                  <span className={expired ? "text-bad" : ""}>{t(timeLeft(deal.quote_expires_at, now))}</span>
                 ) : (
-                  "locked"
+                  t("locked")
                 )}
               </Row>
             </dl>
@@ -175,7 +177,7 @@ export function DealView({ idParam }: { idParam: string }) {
 
           {/* Milestones */}
           <Card>
-            <h2 className="font-semibold">Milestones</h2>
+            <h2 className="font-semibold">{t("Milestones")}</h2>
             <ol className="mt-4 space-y-4">
               {deal.milestones.map((m, i) => (
                 <MilestoneRow
@@ -215,23 +217,23 @@ export function DealView({ idParam }: { idParam: string }) {
         {/* Side panel */}
         <aside className="space-y-4">
           <Card>
-            <h2 className="font-semibold">Parties</h2>
+            <h2 className="font-semibold">{t("Parties")}</h2>
             <dl className="mt-4 space-y-3 text-sm">
-              <Party label="Seller" address={deal.seller} you={me === deal.seller} />
-              <Party label="Buyer" address={deal.buyer} you={me === deal.buyer} />
-              <Party label="Arbiter" address={deal.arbiter} you={me === deal.arbiter} />
+              <Party label={t("Seller")} address={deal.seller} you={me === deal.seller} />
+              <Party label={t("Buyer")} address={deal.buyer} you={me === deal.buyer} />
+              <Party label={t("Arbiter")} address={deal.arbiter} you={me === deal.arbiter} />
             </dl>
           </Card>
 
           <Card>
-            <h2 className="font-semibold">Escrow</h2>
+            <h2 className="font-semibold">{t("Escrow")}</h2>
             {deal.escrow ? (
               <>
                 <p className="mt-3 text-sm">
-                  Trustless Work escrow <EscrowLink id={deal.escrow} />
+                  {t("Trustless Work escrow")} <EscrowLink id={deal.escrow} />
                 </p>
                 {escrowLoading && <Skeleton className="mt-3 h-16 w-full" />}
-                {escrowError && <Notice tone="warn">Could not read the escrow: {escrowError}</Notice>}
+                {escrowError && <Notice tone="warn">{t("Could not read the escrow:")} {t(escrowError)}</Notice>}
                 {escrow && (
                   <EscrowFunding deal={deal} escrow={escrow} role={role} me={me} usdc={usdc} sign={sign} busy={busy} run={run} />
                 )}
@@ -253,7 +255,7 @@ export function DealView({ idParam }: { idParam: string }) {
                 />
                 {(role === "seller" || role === "buyer") && (
                   <details className="mt-4 text-sm">
-                    <summary className="cursor-pointer text-xs text-muted">Link an existing escrow instead</summary>
+                    <summary className="cursor-pointer text-xs text-muted">{t("Link an existing escrow instead")}</summary>
                     <LinkEscrow
                       busy={busy === "Link escrow"}
                       onLink={(id) => act("Link escrow", (c) => c.link_escrow({ deal_id: deal.id, caller: me!, escrow: id }))}
@@ -262,7 +264,7 @@ export function DealView({ idParam }: { idParam: string }) {
                 )}
               </>
             ) : (
-              <p className="mt-3 text-sm text-muted">Opened after the buyer accepts the terms.</p>
+              <p className="mt-3 text-sm text-muted">{t("Opened after the buyer accepts the terms.")}</p>
             )}
           </Card>
 
@@ -308,10 +310,11 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 function Party({ label, address, you }: { label: string; address: string; you: boolean }) {
+  const t = useT();
   return (
     <div>
       <dt className="text-xs text-muted">
-        {label} {you && <span className="font-medium text-accent">· you</span>}
+        {label} {you && <span className="font-medium text-accent">· {t("you")}</span>}
       </dt>
       <dd className="mt-0.5">
         <Address value={address} />
@@ -324,8 +327,9 @@ const STEPS = ["Proposed", "Accepted", "Active", "Completed"] as const;
 const STEP_LABEL = ["Quote locked", "Buyer accepted", "Escrow linked", "Completed"];
 
 function Progress({ deal }: { deal: Deal }) {
+  const t = useT();
   const status = deal.status.tag;
-  if (status === "Cancelled") return <Notice>This deal was cancelled before any funds were escrowed.</Notice>;
+  if (status === "Cancelled") return <Notice>{t("This deal was cancelled before any funds were escrowed.")}</Notice>;
   const current = STEPS.indexOf(status);
   return (
     <ol className="grid grid-cols-4 gap-2">
@@ -335,7 +339,7 @@ function Progress({ deal }: { deal: Deal }) {
         return (
           <li key={label}>
             <div className={`h-1.5 rounded-full ${done ? "bg-ok" : active ? "bg-accent" : "bg-line"}`} />
-            <p className={`mt-2 text-xs ${done || active ? "text-ink" : "text-muted"}`}>{label}</p>
+            <p className={`mt-2 text-xs ${done || active ? "text-ink" : "text-muted"}`}>{t(label)}</p>
           </li>
         );
       })}
@@ -359,6 +363,7 @@ function MilestoneRow({
   children?: React.ReactNode;
 }) {
   const m = deal.milestones[index];
+  const t = useT();
   const [file, setFile] = useState<{ name: string; hash: Uint8Array } | null>(null);
   const evidence = m.evidence ? toHex(new Uint8Array(m.evidence)) : null;
 
@@ -367,7 +372,7 @@ function MilestoneRow({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-medium">
           <span className="mr-2 font-mono text-sm text-muted">{index + 1}</span>
-          {m.title}
+          {t(m.title)}
         </p>
         <p className="num text-sm">
           <span className="text-muted">{m.bps / 100}% · {formatInvoice(m.invoice_amount, deal.currency)} = </span>
@@ -377,18 +382,18 @@ function MilestoneRow({
 
       {evidence ? (
         <p className="mt-3 text-xs text-muted">
-          <Badge tone="ok">Document stamped</Badge>{" "}
-          <span className="ml-1">{timeAgo(m.evidence_at)} · </span>
+          <Badge tone="ok">{t("Document stamped")}</Badge>{" "}
+          <span className="ml-1">{t(timeAgo(m.evidence_at))} · </span>
           <span className="font-mono break-all text-ink/80">sha256 {evidence}</span>
         </p>
       ) : (
-        <p className="mt-3 text-xs text-muted">No document stamped yet.</p>
+        <p className="mt-3 text-xs text-muted">{t("No document stamped yet.")}</p>
       )}
 
       {canStamp && (
         <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3">
           <label className="cursor-pointer rounded-md border border-dashed border-line px-3 py-1.5 text-xs hover:border-ink/40">
-            {file ? file.name : evidence ? "Replace document…" : "Choose document…"}
+            {file ? file.name : t(evidence ? "Replace document…" : "Choose document…")}
             <input
               type="file"
               className="hidden"
@@ -402,12 +407,12 @@ function MilestoneRow({
             <>
               <span className="font-mono text-xs text-muted">{toHex(file.hash).slice(0, 16)}…</span>
               <Button variant="secondary" busy={busy} onClick={() => onStamp(file.hash)} className="py-1.5">
-                Stamp on-chain
+                {t("Stamp on-chain")}
               </Button>
             </>
           )}
           <span className="w-full text-xs text-muted">
-            Only the SHA-256 fingerprint is stored; the file never leaves your computer.
+            {t("Only the SHA-256 fingerprint is stored; the file never leaves your computer.")}
           </span>
         </div>
       )}
@@ -419,15 +424,16 @@ function MilestoneRow({
 function VerifyDocument({ deal }: { deal: Deal }) {
   const [result, setResult] = useState<{ name: string; match: number | null } | null>(null);
   const stamped = deal.milestones.filter((m) => m.evidence).length;
+  const t = useT();
   if (stamped === 0) return null;
   return (
     <Card>
-      <h2 className="font-semibold">Verify a document</h2>
+      <h2 className="font-semibold">{t("Verify a document")}</h2>
       <p className="mt-1 text-sm text-muted">
-        Check that a file is exactly the one stamped for a milestone. The file is hashed in your browser.
+        {t("Check that a file is exactly the one stamped for a milestone. The file is hashed in your browser.")}
       </p>
       <label className="mt-4 block cursor-pointer rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted hover:border-ink/40">
-        Choose a file to verify
+        {t("Choose a file to verify")}
         <input
           type="file"
           className="hidden"
@@ -444,11 +450,14 @@ function VerifyDocument({ deal }: { deal: Deal }) {
         <div className="mt-3">
           {result.match !== null ? (
             <Notice tone="ok">
-              ✓ {result.name} matches the document stamped for milestone {result.match + 1} (
-              {deal.milestones[result.match].title}).
+              ✓ {t("{file} matches the document stamped for milestone {n} ({title}).", {
+                file: result.name,
+                n: result.match + 1,
+                title: t(deal.milestones[result.match].title),
+              })}
             </Notice>
           ) : (
-            <Notice tone="bad">✗ {result.name} does not match any stamped document. It may have been altered.</Notice>
+            <Notice tone="bad">✗ {t("{file} does not match any stamped document. It may have been altered.", { file: result.name })}</Notice>
           )}
         </div>
       )}
@@ -459,9 +468,10 @@ function VerifyDocument({ deal }: { deal: Deal }) {
 function LinkEscrow({ busy, onLink }: { busy: boolean; onLink: (escrow: string) => void }) {
   const [value, setValue] = useState("");
   const valid = StrKey.isValidContract(value);
+  const t = useT();
   return (
     <div className="mt-4 space-y-3 border-t border-line pt-4">
-      <Field label="Escrow contract id" hint="The Trustless Work multi-release escrow holding this deal's USDC.">
+      <Field label={t("Escrow contract id")} hint={t("The Trustless Work multi-release escrow holding this deal's USDC.")}>
         <input
           className={`${inputClass} font-mono`}
           value={value}
@@ -470,7 +480,7 @@ function LinkEscrow({ busy, onLink }: { busy: boolean; onLink: (escrow: string) 
         />
       </Field>
       <Button variant="secondary" className="w-full" disabled={!valid} busy={busy} onClick={() => onLink(value)}>
-        Link escrow
+        {t("Link escrow")}
       </Button>
     </div>
   );
@@ -499,6 +509,7 @@ function Actions({
   onComplete: () => void;
   onCancel: () => void;
 }) {
+  const t = useT();
   const status = deal.status.tag;
   const buttons: React.ReactNode[] = [];
 
@@ -506,11 +517,11 @@ function Actions({
     buttons.push(
       expired ? (
         <Notice key="exp" tone="warn">
-          The quote expired. Ask the seller to re-quote at the current rate.
+          {t("The quote expired. Ask the seller to re-quote at the current rate.")}
         </Notice>
       ) : (
         <Button key="accept" className="w-full" busy={busy === "Accept"} onClick={onAccept}>
-          Accept terms · {formatUsdc(deal.usdc_amount)}
+          {t("Accept terms")} · {formatUsdc(deal.usdc_amount)}
         </Button>
       ),
     );
@@ -519,11 +530,11 @@ function Actions({
     buttons.push(
       expired ? (
         <Button key="requote" className="w-full" busy={busy === "Re-quote"} onClick={onRequote}>
-          Re-quote at current rate
+          {t("Re-quote at current rate")}
         </Button>
       ) : (
         <p key="wait" className="text-sm text-muted">
-          Share this page with the buyer. They accept with their wallet before the quote expires.
+          {t("Share this page with the buyer. They accept with their wallet before the quote expires.")}
         </p>
       ),
     );
@@ -532,11 +543,11 @@ function Actions({
     buttons.push(
       allPaid ? (
         <Button key="complete" className="w-full" busy={busy === "Complete"} onClick={onComplete}>
-          Mark deal completed
+          {t("Mark deal completed")}
         </Button>
       ) : (
         <p key="pay" className="text-sm text-muted">
-          Approve each milestone as it is delivered. The deal can be closed once every milestone is paid out.
+          {t("Approve each milestone as it is delivered. The deal can be closed once every milestone is paid out.")}
         </p>
       ),
     );
@@ -544,29 +555,29 @@ function Actions({
   if (status === "Active" && role === "seller") {
     buttons.push(
       <p key="deliver" className="text-sm text-muted">
-        Stamp the shipping documents and mark each milestone delivered. The buyer then releases the USDC.
+        {t("Stamp the shipping documents and mark each milestone delivered. The buyer then releases the USDC.")}
       </p>,
     );
   }
   if ((status === "Proposed" || status === "Accepted") && (role === "seller" || role === "buyer")) {
     buttons.push(
       <Button key="cancel" variant="danger" className="w-full" busy={busy === "Cancel"} onClick={onCancel}>
-        Cancel deal
+        {t("Cancel deal")}
       </Button>,
     );
   }
 
   return (
     <Card>
-      <h2 className="font-semibold">Actions</h2>
+      <h2 className="font-semibold">{t("Actions")}</h2>
       <div className="mt-4 space-y-3">
         {!connected ? (
-          <p className="text-sm text-muted">Connect the wallet of the seller or buyer to act on this deal.</p>
+          <p className="text-sm text-muted">{t("Connect the wallet of the seller or buyer to act on this deal.")}</p>
         ) : buttons.length ? (
           buttons
         ) : (
           <p className="text-sm text-muted">
-            {role ? "Nothing to do right now." : "Your connected account is not a party to this deal."}
+            {t(role ? "Nothing to do right now." : "Your connected account is not a party to this deal.")}
           </p>
         )}
       </div>

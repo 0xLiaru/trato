@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { shortAddress } from "@/lib/format";
+import { LangSwitch, useT } from "@/lib/i18n";
 import { useWallet } from "@/lib/wallet";
 import { Button } from "./ui";
 
@@ -26,6 +27,7 @@ const NAV = [
 ];
 
 export function Header() {
+  const t = useT();
   return (
     <header className="border-b border-line bg-paper/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-6">
@@ -35,8 +37,9 @@ export function Header() {
         </Suspense>
         <div className="ml-auto flex items-center gap-3">
           <span className="hidden rounded-full border border-warn/30 bg-warn-soft px-2.5 py-0.5 text-xs font-medium text-warn sm:inline">
-            Testnet
+            {t("Testnet")}
           </span>
+          <LangSwitch />
           <WalletButton />
         </div>
       </div>
@@ -50,6 +53,7 @@ function ActiveNav() {
 }
 
 function NavLinks({ pathname }: { pathname: string | null }) {
+  const t = useT();
   return (
     <nav className="flex items-center gap-1 text-sm">
       {NAV.map((n) => {
@@ -60,7 +64,7 @@ function NavLinks({ pathname }: { pathname: string | null }) {
             href={n.href}
             className={`rounded-md px-3 py-1.5 transition-colors ${active ? "bg-ink/5 font-medium" : "text-muted hover:text-ink"}`}
           >
-            {n.label}
+            {t(n.label)}
           </Link>
         );
       })}
@@ -70,6 +74,7 @@ function NavLinks({ pathname }: { pathname: string | null }) {
 
 function WalletButton() {
   const w = useWallet();
+  const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -91,7 +96,7 @@ function WalletButton() {
         </Button>
       ) : (
         <Button onClick={() => setOpen((o) => !o)} busy={w.connecting}>
-          Connect wallet
+          {t("Connect wallet")}
         </Button>
       )}
 
@@ -101,10 +106,10 @@ function WalletButton() {
             <>
               <p className="px-3 py-2 text-xs text-muted">
                 {w.kind === "passkey"
-                  ? "Signed in with a passkey"
+                  ? t("Signed in with a passkey")
                   : w.kind === "dev"
-                    ? `Demo role: ${w.label ?? "test account"}`
-                    : "Connected with Freighter"}
+                    ? t("Demo role: {role}", { role: w.label ? t(w.label) : t("test account") })
+                    : t("Connected with Freighter")}
               </p>
               <p className="break-all px-3 pb-3 font-mono text-xs">{w.address}</p>
               <MenuItem
@@ -113,7 +118,7 @@ function WalletButton() {
                   setOpen(false);
                 }}
               >
-                Disconnect
+                {t("Disconnect")}
               </MenuItem>
             </>
           ) : (
@@ -126,8 +131,8 @@ function WalletButton() {
                       await w.signInWithPasskey();
                     }}
                   >
-                    <span className="font-medium">Sign in with passkey</span>
-                    <span className="block text-xs text-muted">Face ID, Touch ID or Windows Hello</span>
+                    <span className="font-medium">{t("Sign in with passkey")}</span>
+                    <span className="block text-xs text-muted">{t("Face ID, Touch ID or Windows Hello")}</span>
                   </MenuItem>
                   <MenuItem
                     onClick={async () => {
@@ -135,8 +140,8 @@ function WalletButton() {
                       await w.createPasskeyAccount();
                     }}
                   >
-                    <span className="font-medium">Create account with passkey</span>
-                    <span className="block text-xs text-muted">No extension or seed phrase. Funded on testnet.</span>
+                    <span className="font-medium">{t("Create account with passkey")}</span>
+                    <span className="block text-xs text-muted">{t("No extension or seed phrase. Funded on testnet.")}</span>
                   </MenuItem>
                   <div className="my-1 border-t border-line" />
                 </>
@@ -148,20 +153,19 @@ function WalletButton() {
                 }}
               >
                 <span className="font-medium">Freighter</span>
-                <span className="block text-xs text-muted">Browser wallet for Stellar</span>
+                <span className="block text-xs text-muted">{t("Browser wallet for Stellar")}</span>
               </MenuItem>
               {w.devAccounts.length > 0 && (
                 <details className="group mt-1 border-t border-line pt-1">
                   <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-3 py-2 text-sm hover:bg-ink/5">
                     <span>
-                      <span className="font-medium">Demo roles</span>
-                      <span className="block text-xs text-muted">Test accounts to play each side of a deal</span>
+                      <span className="font-medium">{t("Demo roles")}</span>
+                      <span className="block text-xs text-muted">{t("Test accounts to play each side of a deal")}</span>
                     </span>
                     <span className="text-muted transition-transform group-open:rotate-90">›</span>
                   </summary>
                   <p className="px-3 pt-1 pb-2 text-xs leading-relaxed text-muted">
-                    Pre-funded testnet accounts, available only on this local build. Switch between them to walk one
-                    deal through every step without three separate wallets.
+                    {t("Pre-funded testnet accounts, available only on this local build. Switch between them to walk one deal through every step without three separate wallets.")}
                   </p>
                   {w.devAccounts.map((a) => (
                     <MenuItem
@@ -172,10 +176,10 @@ function WalletButton() {
                       }}
                     >
                       <span className="flex items-baseline justify-between gap-2">
-                        <span className="font-medium capitalize">{a.label}</span>
+                        <span className="font-medium capitalize">{t(a.label)}</span>
                         <span className="font-mono text-[11px] text-muted">{shortAddress(a.address, 4)}</span>
                       </span>
-                      <span className="block text-xs text-muted">{ROLE_HINT[a.label.toLowerCase()] ?? "Test account"}</span>
+                      <span className="block text-xs text-muted">{t(ROLE_HINT[a.label.toLowerCase()] ?? "Test account")}</span>
                     </MenuItem>
                   ))}
                 </details>
@@ -185,7 +189,7 @@ function WalletButton() {
         </div>
       )}
       {w.error && !open && (
-        <div className="absolute right-0 z-20 mt-2 w-72 rounded-lg bg-bad-soft px-3 py-2 text-xs text-bad">{w.error}</div>
+        <div className="absolute right-0 z-20 mt-2 w-72 rounded-lg bg-bad-soft px-3 py-2 text-xs text-bad">{t(w.error)}</div>
       )}
     </div>
   );
