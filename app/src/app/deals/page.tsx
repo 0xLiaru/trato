@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { StatusBadge } from "@/components/status";
 import { Card, CountryMark, Notice, Skeleton } from "@/components/ui";
 import { currencyInfo } from "@/lib/config";
-import { formatInvoice, formatUsdc, shortAddress, timeAgo } from "@/lib/format";
+import { formatInvoice, formatUsdc, shortAddress, timeAgo, toNumber } from "@/lib/format";
 import { describeError, listDeals, type Deal } from "@/lib/trato";
 import { useWallet } from "@/lib/wallet";
 
@@ -59,7 +59,9 @@ export default function DealsPage() {
         </div>
       </div>
 
-      <div className="mt-8">
+      {deals && !error && <Summary deals={shown} />}
+
+      <div className="mt-6">
         {error ? (
           <Notice tone="bad">{error}</Notice>
         ) : !deals ? (
@@ -97,8 +99,10 @@ export default function DealsPage() {
                       </p>
                       <p className="mt-1 text-xs text-muted">
                         {role ? `You: ${role} · ` : ""}
+                        {info.name} · {d.milestones.length} milestone{d.milestones.length === 1 ? "" : "s"} ·{" "}
                         {shortAddress(d.seller)} → {shortAddress(d.buyer)} · {timeAgo(d.created_at)}
                       </p>
+                      <StageBar status={d.status.tag} />
                     </div>
                     <div className="text-right">
                       <p className="num text-sm font-semibold">{formatUsdc(d.usdc_amount)}</p>
@@ -114,6 +118,53 @@ export default function DealsPage() {
           </ul>
         )}
       </div>
+    </div>
+  );
+}
+
+const STAGES = ["Proposed", "Accepted", "Active", "Completed"] as const;
+const STAGE_LABEL = ["Quote locked", "Accepted", "In escrow", "Completed"];
+
+function StageBar({ status }: { status: Deal["status"]["tag"] }) {
+  if (status === "Cancelled") return <p className="mt-2 text-[11px] text-muted">Cancelled</p>;
+  const current = STAGES.indexOf(status);
+  return (
+    <div className="mt-2.5 grid max-w-md grid-cols-4 gap-1">
+      {STAGE_LABEL.map((label, i) => {
+        const done = i < current || status === "Completed";
+        const active = i === current && status !== "Completed";
+        return (
+          <div key={label}>
+            <div className={`h-1 rounded-full ${done ? "bg-ok" : active ? "bg-accent" : "bg-line"}`} />
+            <p className={`mt-1 hidden text-[10px] sm:block ${done || active ? "text-ink/70" : "text-muted/70"}`}>{label}</p>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Summary({ deals }: { deals: Deal[] }) {
+  const usdc = (list: Deal[]) =>
+    list.reduce((s, d) => s + toNumber(d.usdc_amount, 7), 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
+  const by = (...tags: Deal["status"]["tag"][]) => deals.filter((d) => tags.includes(d.status.tag));
+  const live = by("Proposed", "Accepted", "Active", "Completed");
+  const currencies = new Set(live.map((d) => d.currency));
+  const tiles = [
+    { label: "Volume", value: `${usdc(live)} USDC`, hint: `${live.length} deals · ${currencies.size} currenc${currencies.size === 1 ? "y" : "ies"}` },
+    { label: "Waiting for buyer", value: String(by("Proposed").length), hint: "Quote locked, not accepted yet" },
+    { label: "In progress", value: String(by("Accepted", "Active").length), hint: `${usdc(by("Accepted", "Active"))} USDC` },
+    { label: "Completed", value: String(by("Completed").length), hint: `${usdc(by("Completed"))} USDC settled` },
+  ];
+  return (
+    <div className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line lg:grid-cols-4">
+      {tiles.map((t) => (
+        <div key={t.label} className="bg-card px-5 py-4">
+          <p className="text-xs text-muted">{t.label}</p>
+          <p className="num mt-1 text-xl font-semibold tracking-tight">{t.value}</p>
+          <p className="mt-0.5 text-[11px] text-muted">{t.hint}</p>
+        </div>
+      ))}
     </div>
   );
 }

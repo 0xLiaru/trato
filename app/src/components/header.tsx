@@ -102,7 +102,9 @@ function WalletButton() {
               <p className="px-3 py-2 text-xs text-muted">
                 {w.kind === "passkey"
                   ? "Signed in with a passkey"
-                  : `Connected with ${w.kind === "dev" ? "a local dev account" : "Freighter"}`}
+                  : w.kind === "dev"
+                    ? `Demo role: ${w.label ?? "test account"}`
+                    : "Connected with Freighter"}
               </p>
               <p className="break-all px-3 pb-3 font-mono text-xs">{w.address}</p>
               <MenuItem
@@ -149,9 +151,17 @@ function WalletButton() {
                 <span className="block text-xs text-muted">Browser wallet for Stellar</span>
               </MenuItem>
               {w.devAccounts.length > 0 && (
-                <>
-                  <p className="px-3 pt-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted">
-                    Dev accounts (local only)
+                <details className="group mt-1 border-t border-line pt-1">
+                  <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-3 py-2 text-sm hover:bg-ink/5">
+                    <span>
+                      <span className="font-medium">Demo roles</span>
+                      <span className="block text-xs text-muted">Test accounts to play each side of a deal</span>
+                    </span>
+                    <span className="text-muted transition-transform group-open:rotate-90">›</span>
+                  </summary>
+                  <p className="px-3 pt-1 pb-2 text-xs leading-relaxed text-muted">
+                    Pre-funded testnet accounts, available only on this local build. Switch between them to walk one
+                    deal through every step without three separate wallets.
                   </p>
                   {w.devAccounts.map((a) => (
                     <MenuItem
@@ -161,11 +171,14 @@ function WalletButton() {
                         setOpen(false);
                       }}
                     >
-                      <span className="font-medium capitalize">{a.label}</span>
-                      <span className="block font-mono text-xs text-muted">{shortAddress(a.address, 6)}</span>
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="font-medium capitalize">{a.label}</span>
+                        <span className="font-mono text-[11px] text-muted">{shortAddress(a.address, 4)}</span>
+                      </span>
+                      <span className="block text-xs text-muted">{ROLE_HINT[a.label.toLowerCase()] ?? "Test account"}</span>
                     </MenuItem>
                   ))}
-                </>
+                </details>
               )}
             </>
           )}
@@ -177,6 +190,12 @@ function WalletButton() {
     </div>
   );
 }
+
+const ROLE_HINT: Record<string, string> = {
+  seller: "Exporter: issues the invoice, ships, gets paid",
+  buyer: "Importer: accepts the rate, funds the escrow, approves",
+  arbiter: "Dispute desk: splits a disputed milestone",
+};
 
 function MenuItem({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
   return (
