@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { NETWORK } from "@/lib/config";
 import { shortAddress } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -90,6 +91,7 @@ export const inputClass =
   "w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm outline-none transition-colors placeholder:text-muted/60 focus:border-accent";
 
 export function Address({ value, label }: { value: string; label?: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <span className="inline-flex items-center gap-1.5">
@@ -100,7 +102,7 @@ export function Address({ value, label }: { value: string; label?: string }) {
         className="font-mono text-sm hover:text-accent"
         title={value}
       >
-        {label ? `${label} · ` : ""}
+        {label ? `${t(label)} · ` : ""}
         {shortAddress(value, 5)}
       </a>
       <button
@@ -111,9 +113,9 @@ export function Address({ value, label }: { value: string; label?: string }) {
           setTimeout(() => setCopied(false), 1200);
         }}
         className="text-xs text-muted hover:text-ink"
-        aria-label="Copy address"
+        aria-label={t("Copy address")}
       >
-        {copied ? "copied" : "copy"}
+        {copied ? t("copied") : t("copy")}
       </button>
     </span>
   );

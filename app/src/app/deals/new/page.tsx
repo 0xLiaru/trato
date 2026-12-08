@@ -16,7 +16,7 @@ import {
   SOURCE_LABEL,
   TW_FEE_BPS,
 } from "@/lib/config";
-import { formatInvoice, formatPerUsd, formatUsdc, isCommaDecimal, parseAmount, timeAgo } from "@/lib/format";
+import { formatInvoice, formatNumber, formatPerUsd, formatUsdc, isCommaDecimal, parseAmount, timeAgo } from "@/lib/format";
 import { useLang, useT } from "@/lib/i18n";
 import { describeError, getQuote, submit, writeClient, type Quote } from "@/lib/trato";
 import { useWallet } from "@/lib/wallet";
@@ -369,11 +369,11 @@ export default function NewDealPage() {
                   </dl>
                   <dl className="mt-4 space-y-1.5 border-t border-line pt-4 text-sm">
                     <div className="flex justify-between">
-                      <dt className="text-muted">{t("Trato fee ({pct}%)", { pct: PLATFORM_FEE_BPS / 100 })}</dt>
+                      <dt className="text-muted">{t("Trato fee ({pct}%)", { pct: formatNumber(PLATFORM_FEE_BPS / 100) })}</dt>
                       <dd className="num text-muted">− {formatUsdc(feeBreakdown(preview.usdc_amount).trato)}</dd>
                     </div>
                     <div className="flex justify-between">
-                      <dt className="text-muted">{t("Escrow fee ({pct}%)", { pct: TW_FEE_BPS / 100 })}</dt>
+                      <dt className="text-muted">{t("Escrow fee ({pct}%)", { pct: formatNumber(TW_FEE_BPS / 100) })}</dt>
                       <dd className="num text-muted">− {formatUsdc(feeBreakdown(preview.usdc_amount).escrow)}</dd>
                     </div>
                     <div className="flex justify-between font-medium">

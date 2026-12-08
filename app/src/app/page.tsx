@@ -122,11 +122,11 @@ export default function Home() {
           />
           <div className="mt-8 space-y-4 text-sm">
             <SourceRow
-              title="Reflector FX · testnet"
+              title={t("Reflector FX · testnet")}
               body={t("ARS, BRL and MXN are read directly from Reflector's testnet oracle.")}
             />
             <SourceRow
-              title="Reflector FX · mainnet relay"
+              title={t("Reflector FX · mainnet relay")}
               body={t("TRY, CLP, COP and PEN only exist on Reflector mainnet. A relayer copies those prices, with their original timestamps, into Trato's proxy oracle every few minutes.")}
             />
           </div>
@@ -175,7 +175,7 @@ export default function Home() {
         <div className="mt-10 grid items-stretch gap-4 lg:grid-cols-[1fr_auto_1.2fr_auto_1fr]">
           <div className="flex flex-col gap-4">
             <ArchBox
-              title="Reflector FX oracle"
+              title={t("Reflector FX oracle")}
               sub={t("testnet · ARS, BRL, MXN")}
               href={explorer("contract", "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W")}
             />
@@ -203,7 +203,7 @@ export default function Home() {
           <Arrow />
           <div className="flex flex-col gap-4">
             <ArchBox
-              title="Trustless Work escrow"
+              title={t("Trustless Work escrow")}
               sub={t("multi-release · one per deal")}
               href="https://www.trustlesswork.com"
             />
