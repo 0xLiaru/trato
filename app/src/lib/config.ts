@@ -12,6 +12,18 @@ export const CONTRACTS = {
   fxProxy: "CA5IHH725PEPIGQJPAHIXBLXW5ANHHMRVCQ2IHUHFGTCBRGVIQUJGYF6",
 } as const;
 
+/** Circle's testnet USDC (the asset Trustless Work escrows hold on testnet). */
+export const USDC = {
+  code: "USDC",
+  issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+  contract: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+} as const;
+
+export const HORIZON_URL = "https://horizon-testnet.stellar.org";
+
+/** Receives the (zero) platform fee in Trustless Work escrows. */
+export const PLATFORM_ADDRESS = "GAMTEFZAM46OBCZT73MASH4PNK73APZEKUCBIOVBAKEJYHYEGNJOB2QJ";
+
 /** Demo dispute resolver offered by default when creating a deal. */
 export const DEFAULT_ARBITER = {
   label: "Trato dispute desk (demo)",

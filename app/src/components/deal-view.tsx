@@ -4,14 +4,23 @@ import { StrKey } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import {
+  EscrowFunding,
+  EscrowLink,
+  EscrowSetup,
+  MilestoneEscrow,
+  useEscrow,
+  useEscrowConfigured,
+  useUsdc,
+  type Role,
+  type RunAction,
+} from "@/components/escrow";
 import { StatusBadge } from "@/components/status";
 import { Address, Badge, Button, Card, CountryMark, Field, inputClass, Notice, Skeleton, TxLink } from "@/components/ui";
-import { currencyInfo, NETWORK, SOURCE_LABEL } from "@/lib/config";
+import { currencyInfo, SOURCE_LABEL } from "@/lib/config";
 import { formatDateTime, formatInvoice, formatPerUsd, formatUsdc, timeAgo, timeLeft, toHex } from "@/lib/format";
 import { describeError, getDeal, submit, writeClient, type Deal } from "@/lib/trato";
 import { useWallet } from "@/lib/wallet";
-
-type Role = "seller" | "buyer" | "arbiter" | null;
 
 async function sha256(file: File): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
@@ -53,6 +62,11 @@ export function DealView({ idParam }: { idParam: string }) {
 
   const load = useCallback(() => setVersion((v) => v + 1), []);
 
+  // Escrow + USDC state (hooks must run before the early returns below).
+  const configured = useEscrowConfigured();
+  const { escrow, error: escrowError, loading: escrowLoading } = useEscrow(deal?.escrow ?? undefined, version);
+  const usdc = useUsdc(wallet.address, version);
+
   if (id === null) return <Shell>Invalid deal id.</Shell>;
   if (loadError) return <Shell><Notice tone="bad">{loadError}</Notice></Shell>;
   if (!deal) return <Shell><LoadingDeal /></Shell>;
@@ -63,6 +77,26 @@ export function DealView({ idParam }: { idParam: string }) {
   const status = deal.status.tag;
   const expired = Number(deal.quote_expires_at) < now;
   const info = currencyInfo(deal.currency);
+
+  const sign = wallet.signTransaction;
+
+  /** Runs an escrow/USDC action (may sign several transactions), then reloads everything. */
+  const run: RunAction = async (label, fn) => {
+    setBusy(label);
+    setActionError(null);
+    try {
+      await fn();
+      setLastTx({ label });
+    } catch (e) {
+      setActionError(describeError(e));
+    } finally {
+      setBusy(null);
+      load();
+    }
+  };
+
+  const allPaid =
+    !!escrow && escrow.milestones.length > 0 && escrow.milestones.every((m) => m.flags?.released || m.flags?.resolved);
 
   /** Runs a contract call as the connected wallet, then reloads the deal. */
   async function act(label: string, build: (c: ReturnType<typeof writeClient>) => Promise<Parameters<typeof submit>[0]>) {
@@ -154,7 +188,20 @@ export function DealView({ idParam }: { idParam: string }) {
                       c.submit_evidence({ deal_id: deal.id, milestone: i, hash: Buffer.from(hash) }),
                     )
                   }
-                />
+                >
+                  {escrow && (
+                    <MilestoneEscrow
+                      deal={deal}
+                      escrow={escrow}
+                      index={i}
+                      role={role}
+                      me={me}
+                      sign={sign}
+                      busy={busy}
+                      run={run}
+                    />
+                  )}
+                </MilestoneRow>
               ))}
             </ol>
           </Card>
@@ -176,31 +223,42 @@ export function DealView({ idParam }: { idParam: string }) {
           <Card>
             <h2 className="font-semibold">Escrow</h2>
             {deal.escrow ? (
-              <p className="mt-3 text-sm">
-                Trustless Work escrow{" "}
-                <a
-                  className="font-mono underline decoration-dotted hover:text-accent"
-                  href={`${NETWORK.explorer}/contract/${deal.escrow}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {deal.escrow.slice(0, 6)}…{deal.escrow.slice(-6)}
-                </a>
-              </p>
+              <>
+                <p className="mt-3 text-sm">
+                  Trustless Work escrow <EscrowLink id={deal.escrow} />
+                </p>
+                {escrowLoading && <Skeleton className="mt-3 h-16 w-full" />}
+                {escrowError && <Notice tone="warn">Could not read the escrow: {escrowError}</Notice>}
+                {escrow && (
+                  <EscrowFunding deal={deal} escrow={escrow} role={role} me={me} usdc={usdc} sign={sign} busy={busy} run={run} />
+                )}
+              </>
+            ) : status === "Accepted" ? (
+              <>
+                <EscrowSetup
+                  deal={deal}
+                  role={role}
+                  me={me}
+                  sign={sign}
+                  configured={configured}
+                  busy={busy}
+                  run={run}
+                  linkEscrow={async (escrowId) =>
+                    submit(await writeClient(me!, sign).link_escrow({ deal_id: deal.id, caller: me!, escrow: escrowId }))
+                  }
+                />
+                {(role === "seller" || role === "buyer") && (
+                  <details className="mt-4 text-sm">
+                    <summary className="cursor-pointer text-xs text-muted">Link an existing escrow instead</summary>
+                    <LinkEscrow
+                      busy={busy === "Link escrow"}
+                      onLink={(id) => act("Link escrow", (c) => c.link_escrow({ deal_id: deal.id, caller: me!, escrow: id }))}
+                    />
+                  </details>
+                )}
+              </>
             ) : (
-              <p className="mt-3 text-sm text-muted">
-                {status === "Accepted"
-                  ? "Terms accepted. The USDC escrow can now be created and linked."
-                  : "Linked after the buyer accepts the terms."}
-              </p>
-            )}
-            {status === "Accepted" && (role === "seller" || role === "buyer") && (
-              <LinkEscrow
-                busy={busy === "Link escrow"}
-                onLink={(escrow) =>
-                  act("Link escrow", (c) => c.link_escrow({ deal_id: deal.id, caller: me!, escrow }))
-                }
-              />
+              <p className="mt-3 text-sm text-muted">Opened after the buyer accepts the terms.</p>
             )}
           </Card>
 
@@ -208,6 +266,7 @@ export function DealView({ idParam }: { idParam: string }) {
             deal={deal}
             role={role}
             expired={expired}
+            allPaid={allPaid}
             busy={busy}
             connected={!!me}
             onAccept={() => act("Accept", (c) => c.accept_deal({ deal_id: deal.id }))}
@@ -286,12 +345,14 @@ function MilestoneRow({
   canStamp,
   busy,
   onStamp,
+  children,
 }: {
   index: number;
   deal: Deal;
   canStamp: boolean;
   busy: boolean;
   onStamp: (hash: Uint8Array) => void;
+  children?: React.ReactNode;
 }) {
   const m = deal.milestones[index];
   const [file, setFile] = useState<{ name: string; hash: Uint8Array } | null>(null);
@@ -346,6 +407,7 @@ function MilestoneRow({
           </span>
         </div>
       )}
+      {children}
     </li>
   );
 }
@@ -414,6 +476,7 @@ function Actions({
   deal,
   role,
   expired,
+  allPaid,
   busy,
   connected,
   onAccept,
@@ -424,6 +487,7 @@ function Actions({
   deal: Deal;
   role: Role;
   expired: boolean;
+  allPaid: boolean;
   busy: string | null;
   connected: boolean;
   onAccept: () => void;
@@ -462,9 +526,22 @@ function Actions({
   }
   if (status === "Active" && role === "buyer") {
     buttons.push(
-      <Button key="complete" className="w-full" busy={busy === "Complete"} onClick={onComplete}>
-        Mark deal completed
-      </Button>,
+      allPaid ? (
+        <Button key="complete" className="w-full" busy={busy === "Complete"} onClick={onComplete}>
+          Mark deal completed
+        </Button>
+      ) : (
+        <p key="pay" className="text-sm text-muted">
+          Approve each milestone as it is delivered. The deal can be closed once every milestone is paid out.
+        </p>
+      ),
+    );
+  }
+  if (status === "Active" && role === "seller") {
+    buttons.push(
+      <p key="deliver" className="text-sm text-muted">
+        Stamp the shipping documents and mark each milestone delivered. The buyer then releases the USDC.
+      </p>,
     );
   }
   if ((status === "Proposed" || status === "Accepted") && (role === "seller" || role === "buyer")) {
