@@ -27,8 +27,11 @@ export function passkeySupported(): boolean {
   return typeof window !== "undefined" && typeof window.PublicKeyCredential === "function";
 }
 
-const b64url = (bytes: ArrayBuffer | Uint8Array) => Buffer.from(new Uint8Array(bytes)).toString("base64url");
-const fromB64url = (s: string) => new Uint8Array(Buffer.from(s, "base64url"));
+// The browser `buffer` polyfill has no "base64url" encoding, so convert from plain base64.
+const b64url = (bytes: ArrayBuffer | Uint8Array) =>
+  Buffer.from(new Uint8Array(bytes)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const fromB64url = (s: string) =>
+  new Uint8Array(Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "="), "base64"));
 const challenge = () => crypto.getRandomValues(new Uint8Array(32));
 
 /** WebAuthn PRF is newer than the DOM typings in some TypeScript versions. */
