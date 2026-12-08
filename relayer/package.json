@@ -1,0 +1,17 @@
+{
+  "name": "trato-fx-relayer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Relays Reflector mainnet FX prices (TRY, CLP, COP, PEN) to Trato's testnet FX proxy oracle.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "relay": "node --env-file-if-exists=.env relay.mjs",
+    "read": "node --env-file-if-exists=.env relay.mjs --dry-run"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}

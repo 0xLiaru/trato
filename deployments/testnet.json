@@ -1,0 +1,27 @@
+{
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "deployedAt": "2026-12-08",
+  "contracts": {
+    "trato": "CDJYYJGBNOCWCYVH4LI4CXNJURLI7GMKNMYDRNKCQVL7Y2SZ7PWGE3FP",
+    "fxProxy": "CA5IHH725PEPIGQJPAHIXBLXW5ANHHMRVCQ2IHUHFGTCBRGVIQUJGYF6"
+  },
+  "external": {
+    "reflectorFxTestnet": "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W",
+    "reflectorFxMainnet": "CBKGPWGKSKZF52CFHMTRR23TBWTPMRDIYZ4O2P5VS65BMHYH4DXMCJZC",
+    "usdcIssuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+  },
+  "config": {
+    "maxPriceAgeSeconds": 1800,
+    "currencies": {
+      "ARS": "Reflector",
+      "BRL": "Reflector",
+      "MXN": "Reflector",
+      "TRY": "Mirror",
+      "CLP": "Mirror",
+      "COP": "Mirror",
+      "PEN": "Mirror"
+    }
+  }
+}

@@ -24,26 +24,81 @@ Supported invoice currencies: ARS, CLP, COP, BRL, PEN, MXN, TRY.
 | Tool | Role in Trato |
 |---|---|
 | Soroban | Deal registry contract: invoice, milestones, locked FX rate |
-| Reflector | On-chain FX rates (local currency to USD) |
+| Reflector | On-chain FX rates (local currency to USD), read by the contract |
 | Trustless Work | Milestone-based USDC escrow |
 | Passkey Kit | Seedless smart-wallet onboarding |
 | USDC on Stellar | Settlement asset |
 
+## Architecture
+
+```
+                 ┌──────────────────────────┐
+ seller / buyer ─►  trato (Soroban)         │  deal terms, locked FX rate,
+                 │  create → accept → link  │  milestone split, document hashes
+                 │  escrow → evidence → done│
+                 └──────────┬───────────────┘
+                            │ lastprice(currency)
+                 ┌──────────▼───────────────┐
+                 │  fx-proxy (Soroban)      │  SEP-40 proxy oracle
+                 └─────┬──────────────┬─────┘
+          ARS BRL MXN  │              │  TRY CLP COP PEN
+                 ┌─────▼─────┐  ┌─────▼──────────────────────┐
+                 │ Reflector │  │ mirror of Reflector MAINNET │◄── relayer
+                 │ FX testnet│  │ FX prices (orig. timestamps)│    (GitHub Action)
+                 └───────────┘  └────────────────────────────┘
+
+ USDC is held and released per milestone by a Trustless Work multi-release escrow
+ linked to the deal.
+```
+
+**Why a proxy oracle?** Reflector's testnet FX oracle quotes ARS, BRL and MXN but not TRY, CLP, COP or PEN, which only exist on its mainnet FX oracle. Following Reflector's recommendation to place a proxy between consumer and feed, `fx-proxy` forwards ARS/BRL/MXN live to Reflector testnet and serves TRY/CLP/COP/PEN relayed from Reflector mainnet, keeping the original mainnet timestamps so staleness checks still work. On mainnet, `trato` points straight at Reflector and the proxy is not needed.
+
+**Amounts.** Invoices use 2 decimals (minor units); USDC uses 7 decimals. `usdc = invoice × rate / 10^(rate_decimals + 2) × 10^7`, floored; the last milestone absorbs rounding so the parts always add up. USDC is treated as 1:1 with USD.
+
+## Testnet deployment
+
+| Contract | Address |
+|---|---|
+| `trato` | [`CDJYYJGBNOCWCYVH4LI4CXNJURLI7GMKNMYDRNKCQVL7Y2SZ7PWGE3FP`](https://stellar.expert/explorer/testnet/contract/CDJYYJGBNOCWCYVH4LI4CXNJURLI7GMKNMYDRNKCQVL7Y2SZ7PWGE3FP) |
+| `fx-proxy` | [`CA5IHH725PEPIGQJPAHIXBLXW5ANHHMRVCQ2IHUHFGTCBRGVIQUJGYF6`](https://stellar.expert/explorer/testnet/contract/CA5IHH725PEPIGQJPAHIXBLXW5ANHHMRVCQ2IHUHFGTCBRGVIQUJGYF6) |
+| Reflector FX (testnet) | `CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W` |
+| Reflector FX (mainnet, relayed) | `CBKGPWGKSKZF52CFHMTRR23TBWTPMRDIYZ4O2P5VS65BMHYH4DXMCJZC` |
+
+Full config: [`deployments/testnet.json`](deployments/testnet.json).
+
 ## Repository layout
 
 ```
-contracts/   Soroban smart contracts (Rust)
-app/         Web app (Next.js, TypeScript)
+contracts/trato     Deal contract (Rust, Soroban)
+contracts/fx-proxy  SEP-40 proxy oracle (Rust, Soroban)
+relayer/            Mainnet → testnet FX relayer (Node.js)
+deployments/        Deployed contract addresses
+app/                Web app (Next.js, TypeScript) - coming next
+```
+
+## Develop
+
+Requirements: Rust with the `wasm32v1-none` target, [Stellar CLI](https://developers.stellar.org/docs/tools/cli), Node.js 20+.
+
+```bash
+cargo test                 # unit tests for both contracts
+stellar contract build     # build the wasm files
+
+cd relayer && npm install
+npm run read               # print current mainnet FX prices
+npm run relay              # push them to the testnet proxy (needs .env, see .env.example)
 ```
 
 ## Status
 
-- [ ] Soroban deal contract with Reflector rate lock
+- [x] Soroban deal contract with on-chain FX rate lock (16 tests)
+- [x] FX proxy oracle + mainnet relayer for TRY, CLP, COP, PEN (6 tests)
+- [x] Testnet deployment
 - [ ] Trustless Work escrow integration
 - [ ] Web app: create deal, fund, milestones, release
 - [ ] Passkey sign-in
 - [ ] English and Spanish UI
-- [ ] Testnet deployment and live demo
+- [ ] Live demo
 
 ## License
 

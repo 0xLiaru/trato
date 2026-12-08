@@ -1,0 +1,16 @@
+[package]
+name = "fx-proxy"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "SEP-40 proxy oracle for Trato: routes each currency to Reflector or to a relayed mirror of Reflector's mainnet FX feed."
+
+[lib]
+crate-type = ["lib", "cdylib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

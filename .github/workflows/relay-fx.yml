@@ -1,0 +1,33 @@
+name: Relay FX prices to testnet
+
+# Copies TRY, CLP, COP and PEN rates from Reflector's mainnet FX oracle to Trato's
+# testnet fx-proxy, so testnet deals in those currencies always have a fresh rate.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: relay-fx
+  cancel-in-progress: false
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: relayer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: relayer/package-lock.json
+      - run: npm ci
+      - run: node relay.mjs
+        env:
+          PROXY_ID: CA5IHH725PEPIGQJPAHIXBLXW5ANHHMRVCQ2IHUHFGTCBRGVIQUJGYF6
+          RELAYER_SECRET: ${{ secrets.RELAYER_SECRET }}
