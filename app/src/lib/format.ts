@@ -49,10 +49,10 @@ export function shortAddress(addr: string, size = 4): string {
   return `${addr.slice(0, size)}…${addr.slice(-size)}`;
 }
 
-export function formatDateTime(unixSeconds: bigint | number): string {
+export function formatDateTime(unixSeconds: bigint | number, lang: "en" | "es" = "en"): string {
   const n = Number(unixSeconds);
   if (!n) return "—";
-  return new Date(n * 1000).toLocaleString("en-GB", {
+  return new Date(n * 1000).toLocaleString(lang === "es" ? "es-ES" : "en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",

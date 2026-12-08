@@ -20,7 +20,7 @@ import { Timeline } from "@/components/timeline";
 import { Address, Badge, Button, Card, CountryMark, Field, inputClass, Notice, Skeleton, TxLink } from "@/components/ui";
 import { currencyInfo, SOURCE_LABEL } from "@/lib/config";
 import { formatDateTime, formatInvoice, formatPerUsd, formatUsdc, timeAgo, timeLeft, toHex } from "@/lib/format";
-import { useT } from "@/lib/i18n";
+import { useLang, useT } from "@/lib/i18n";
 import { describeError, getDeal, submit, writeClient, type Deal } from "@/lib/trato";
 import { useWallet } from "@/lib/wallet";
 
@@ -69,6 +69,7 @@ export function DealView({ idParam }: { idParam: string }) {
   const { escrow, error: escrowError, loading: escrowLoading } = useEscrow(deal?.escrow ?? undefined, version);
   const usdc = useUsdc(wallet.address, version);
   const t = useT();
+  const lang = useLang();
 
   if (id === null) return <Shell>{t("Invalid deal id.")}</Shell>;
   if (loadError) return <Shell><Notice tone="bad">{t(loadError)}</Notice></Shell>;
@@ -163,8 +164,8 @@ export function DealView({ idParam }: { idParam: string }) {
             </div>
             <dl className="mt-6 grid gap-x-6 gap-y-2 border-t border-line pt-4 text-sm sm:grid-cols-2">
               <Row label={t("Rate source")}>{t(SOURCE_LABEL[info.source])}</Row>
-              <Row label={t("Oracle timestamp")}>{formatDateTime(deal.rate_timestamp)}</Row>
-              <Row label={t("Created")}>{formatDateTime(deal.created_at)}</Row>
+              <Row label={t("Oracle timestamp")}>{formatDateTime(deal.rate_timestamp, lang)}</Row>
+              <Row label={t("Created")}>{formatDateTime(deal.created_at, lang)}</Row>
               <Row label={t("Quote")}>
                 {status === "Proposed" ? (
                   <span className={expired ? "text-bad" : ""}>{t(timeLeft(deal.quote_expires_at, now))}</span>
