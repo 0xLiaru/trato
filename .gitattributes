@@ -1,0 +1,2 @@
+# Stamped demo documents: their SHA-256 is on-chain, so bytes must never change.
+app/public/demo/** -text
