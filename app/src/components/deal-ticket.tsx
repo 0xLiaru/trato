@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { formatNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 
 /**
@@ -32,20 +33,20 @@ export function DealTicket() {
         <div className="grid grid-cols-2 gap-4 px-5 py-5">
           <div>
             <p className="text-xs text-muted">{t("Invoice")}</p>
-            <p className="num mt-1 text-2xl font-semibold">500,000 TRY</p>
+            <p className="num mt-1 text-2xl font-semibold">{formatNumber(500000, 0)} TRY</p>
             <p className="mt-1 text-xs text-muted">{t("20 t dried apricots")}</p>
           </div>
           <div className="text-right">
             <p className="text-xs text-muted">{t("Locked on-chain")}</p>
-            <p className="num mt-1 text-2xl font-semibold text-accent">9,795.10 USDC</p>
-            <p className="num mt-1 text-xs text-muted">1 USD = 51.0459 TRY · Reflector</p>
+            <p className="num mt-1 text-2xl font-semibold text-accent">{formatNumber(9795.1, 2, 2)} USDC</p>
+            <p className="num mt-1 text-xs text-muted">1 USD = {formatNumber(51.0459, 4)} TRY · Reflector</p>
           </div>
         </div>
 
         {/* milestones */}
         <div className="space-y-3 border-t border-line px-5 py-4">
-          <Milestone title={t("Shipment · bill of lading")} pct={30} usdc="2,938.53" state={t("Paid to seller")} tone="ok" fill={100} />
-          <Milestone title={t("Delivery confirmed")} pct={70} usdc="6,856.57" state={t("Dispute resolved 50/50")} tone="accent" fill={100} split />
+          <Milestone title={t("Shipment · bill of lading")} pct={30} usdc={formatNumber(2938.53, 2, 2)} state={t("Paid to seller")} tone="ok" fill={100} />
+          <Milestone title={t("Delivery confirmed")} pct={70} usdc={formatNumber(6856.57, 2, 2)} state={t("Dispute resolved 50/50")} tone="accent" fill={100} split />
         </div>
 
         {/* proof strip */}

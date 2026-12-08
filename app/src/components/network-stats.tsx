@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CURRENCIES } from "@/lib/config";
-import { toNumber } from "@/lib/format";
+import { formatNumber, toNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { listDeals } from "@/lib/trato";
 import { Skeleton } from "./ui";
@@ -41,7 +41,7 @@ export function NetworkStats() {
     };
   }, []);
 
-  const usd = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  const usd = (n: number) => formatNumber(n, 0);
   const items: { label: string; value: string | null; hint: string }[] = [
     { label: "Deals on-chain", value: stats ? String(stats.deals) : null, hint: "Trato contract, testnet" },
     { label: "USDC locked at signing", value: stats ? usd(stats.volume) : null, hint: "Across all live deals" },

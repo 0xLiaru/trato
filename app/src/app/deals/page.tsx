@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { StatusBadge } from "@/components/status";
 import { Card, CountryMark, Notice, Skeleton } from "@/components/ui";
 import { currencyInfo } from "@/lib/config";
-import { formatInvoice, formatUsdc, shortAddress, timeAgo, toNumber } from "@/lib/format";
+import { formatInvoice, formatNumber, formatUsdc, shortAddress, timeAgo, toNumber } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { describeError, listDeals, type Deal } from "@/lib/trato";
 import { useWallet } from "@/lib/wallet";
@@ -151,7 +151,7 @@ function StageBar({ status }: { status: Deal["status"]["tag"] }) {
 function Summary({ deals }: { deals: Deal[] }) {
   const t = useT();
   const usdc = (list: Deal[]) =>
-    list.reduce((s, d) => s + toNumber(d.usdc_amount, 7), 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
+    formatNumber(list.reduce((s, d) => s + toNumber(d.usdc_amount, 7), 0), 0);
   const by = (...tags: Deal["status"]["tag"][]) => deals.filter((d) => tags.includes(d.status.tag));
   const live = by("Proposed", "Accepted", "Active", "Completed");
   const currencies = new Set(live.map((d) => d.currency));

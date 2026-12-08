@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { setNumberLang } from "./format";
 import { ES, ES_PATTERNS } from "./i18n-es";
 
 /**
@@ -43,7 +44,9 @@ export function setLang(lang: Lang) {
 }
 
 export function useLang(): Lang {
-  return useSyncExternalStore(subscribe, readLang, () => "en");
+  const lang = useSyncExternalStore(subscribe, readLang, () => "en" as Lang);
+  setNumberLang(lang);
+  return lang;
 }
 
 export type Vars = Record<string, string | number>;
