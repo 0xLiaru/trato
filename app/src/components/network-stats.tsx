@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CURRENCIES } from "@/lib/config";
 import { toNumber } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { listDeals } from "@/lib/trato";
 import { Skeleton } from "./ui";
 
@@ -17,6 +18,7 @@ interface Stats {
 export function NetworkStats() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [failed, setFailed] = useState(false);
+  const t = useT();
 
   useEffect(() => {
     let alive = true;
@@ -51,7 +53,7 @@ export function NetworkStats() {
     <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line lg:grid-cols-4">
       {items.map((it) => (
         <div key={it.label} className="bg-card px-5 py-4">
-          <p className="text-xs text-muted">{it.label}</p>
+          <p className="text-xs text-muted">{t(it.label)}</p>
           {it.value !== null ? (
             <p className="num mt-1 text-2xl font-semibold tracking-tight">{it.value}</p>
           ) : failed ? (
@@ -59,7 +61,7 @@ export function NetworkStats() {
           ) : (
             <Skeleton className="mt-2 h-7 w-20" />
           )}
-          <p className="mt-0.5 text-[11px] text-muted">{it.hint}</p>
+          <p className="mt-0.5 text-[11px] text-muted">{t(it.hint)}</p>
         </div>
       ))}
     </div>

@@ -15,7 +15,10 @@ export interface TimelineEvent {
   at: Date;
   source: EventSource;
   tone: EventTone;
+  /** Fixed English text, translated at display. */
   title: string;
+  /** Milestone name the title refers to, shown after it. */
+  subject?: string;
   detail?: string;
   tx?: string;
 }
@@ -81,13 +84,13 @@ function tratoEvent(e: rpc.Api.EventResponse, deal: Deal): Omit<TimelineEvent, "
       return {
         tone: "accent",
         title: "Deal created, rate locked",
-        detail: `${formatInvoice(v.invoice_amount as bigint, deal.currency)} → ${formatUsdc(v.usdc_amount as bigint)} at ${formatPerUsd(v.rate as bigint, deal.rate_decimals, deal.currency)}`,
+        detail: `${formatInvoice(v.invoice_amount as bigint, deal.currency)} → ${formatUsdc(v.usdc_amount as bigint)} · ${formatPerUsd(v.rate as bigint, deal.rate_decimals, deal.currency)}`,
       };
     case "deal_requoted":
       return {
         tone: "neutral",
         title: "Re-quoted at the current rate",
-        detail: `${formatUsdc(v.usdc_amount as bigint)} at ${formatPerUsd(v.rate as bigint, deal.rate_decimals, deal.currency)}`,
+        detail: `${formatUsdc(v.usdc_amount as bigint)} · ${formatPerUsd(v.rate as bigint, deal.rate_decimals, deal.currency)}`,
       };
     case "deal_accepted":
       return { tone: "accent", title: "Buyer accepted the terms", detail: "USDC amount is final from here on" };
@@ -98,7 +101,8 @@ function tratoEvent(e: rpc.Api.EventResponse, deal: Deal): Omit<TimelineEvent, "
       const hash = v.hash instanceof Uint8Array ? toHex(v.hash) : "";
       return {
         tone: "neutral",
-        title: `Document stamped · ${deal.milestones[m]?.title ?? `milestone ${m + 1}`}`,
+        title: "Document stamped",
+        subject: deal.milestones[m]?.title ?? `milestone ${m + 1}`,
         detail: hash ? `sha256 ${hash.slice(0, 12)}…${hash.slice(-6)}` : undefined,
       };
     }
@@ -133,10 +137,10 @@ function escrowEvents(events: rpc.Api.EventResponse[], deal: Deal): TimelineEven
         break;
       }
       case "tw_ms_change":
-        entry = { tone: "neutral", title: `Marked delivered · ${title(i)}` };
+        entry = { tone: "neutral", title: "Marked delivered", subject: title(i) };
         break;
       case "tw_ms_approve":
-        entry = { tone: "accent", title: `Approved by the buyer · ${title(i)}` };
+        entry = { tone: "accent", title: "Approved by the buyer", subject: title(i) };
         break;
       case "tw_release": {
         // Release events carry no state: the released milestone is the approved, unpaid one.
@@ -146,14 +150,14 @@ function escrowEvents(events: rpc.Api.EventResponse[], deal: Deal): TimelineEven
           else i = null;
         }
         const amount = i !== null && i >= 0 ? formatUsdc(deal.milestones[i].usdc_amount) : undefined;
-        entry = { tone: "ok", title: `Paid to the seller · ${title(i)}`, detail: amount };
+        entry = { tone: "ok", title: "Paid to the seller", subject: title(i), detail: amount };
         break;
       }
       case "tw_dispute":
-        entry = { tone: "bad", title: `Dispute opened · ${title(i)}` };
+        entry = { tone: "bad", title: "Dispute opened", subject: title(i) };
         break;
       case "tw_disp_resolve":
-        entry = { tone: "ok", title: `Dispute resolved by the arbiter · ${title(i)}`, detail: "Funds split as decided" };
+        entry = { tone: "ok", title: "Dispute resolved by the arbiter", subject: title(i), detail: "Funds split as decided" };
         break;
       default:
         break;

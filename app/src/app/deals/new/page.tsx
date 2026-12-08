@@ -16,6 +16,7 @@ import {
   TW_FEE_BPS,
 } from "@/lib/config";
 import { formatInvoice, formatPerUsd, formatUsdc, parseAmount, timeAgo } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { describeError, getQuote, submit, writeClient, type Quote } from "@/lib/trato";
 import { useWallet } from "@/lib/wallet";
 
@@ -75,6 +76,7 @@ function splitLikeContract(total: bigint, bps: number[]): bigint[] {
 export default function NewDealPage() {
   const router = useRouter();
   const wallet = useWallet();
+  const t = useT();
 
   const [currency, setCurrency] = useState("TRY");
   const [amountText, setAmountText] = useState("500000");
@@ -82,7 +84,11 @@ export default function NewDealPage() {
   const [arbiter, setArbiter] = useState<string>(DEFAULT_ARBITER.address);
   const [reference, setReference] = useState("");
   const [ttl, setTtl] = useState(86_400);
-  const [milestones, setMilestones] = useState<MilestoneDraft[]>(PRESETS[0].items);
+  // Untouched presets are translated on render; once edited, the drafts are the user's text.
+  const [preset, setPreset] = useState(0);
+  const [custom, setCustom] = useState<MilestoneDraft[] | null>(null);
+  const milestones = custom ?? PRESETS[preset].items.map((i) => ({ ...i, title: t(i.title) }));
+  const setMilestones = (update: (ms: MilestoneDraft[]) => MilestoneDraft[]) => setCustom(update(milestones));
 
   // Last quote result, tagged with the currency+amount it was fetched for.
   const [quoted, setQuoted] = useState<{ key: string; quote?: Quote; error?: string } | null>(null);
@@ -98,14 +104,14 @@ export default function NewDealPage() {
   useEffect(() => {
     if (!quoteKey || !amount) return;
     let alive = true;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       getQuote(currency, amount)
         .then((quote) => alive && setQuoted({ key: quoteKey, quote }))
         .catch((e) => alive && setQuoted({ key: quoteKey, error: describeError(e) }));
     }, 400);
     return () => {
       alive = false;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [currency, amount, quoteKey]);
 
@@ -114,15 +120,15 @@ export default function NewDealPage() {
   const quoteError = current?.error ?? null;
 
   const problems: string[] = [];
-  if (!wallet.address) problems.push("Connect the seller's wallet.");
-  if (!amount || amount <= 0n) problems.push("Enter the invoice amount.");
-  if (!StrKey.isValidEd25519PublicKey(buyer)) problems.push("Enter the buyer's Stellar address (G…).");
-  else if (buyer === wallet.address) problems.push("The buyer must be a different account from yours.");
-  if (!StrKey.isValidEd25519PublicKey(arbiter)) problems.push("Enter a valid arbiter address.");
-  else if (arbiter === wallet.address || arbiter === buyer) problems.push("The arbiter must be independent of seller and buyer.");
-  if (!reference.trim()) problems.push("Add an invoice reference.");
-  if (milestones.some((m, i) => !m.title.trim() || bpsList[i] === null)) problems.push("Every milestone needs a name and a share.");
-  if (bpsTotal !== BPS_TOTAL) problems.push("Milestone shares must add up to 100%.");
+  if (!wallet.address) problems.push(t("Connect the seller's wallet."));
+  if (!amount || amount <= 0n) problems.push(t("Enter the invoice amount."));
+  if (!StrKey.isValidEd25519PublicKey(buyer)) problems.push(t("Enter the buyer's Stellar address (G…)."));
+  else if (buyer === wallet.address) problems.push(t("The buyer must be a different account from yours."));
+  if (!StrKey.isValidEd25519PublicKey(arbiter)) problems.push(t("Enter a valid arbiter address."));
+  else if (arbiter === wallet.address || arbiter === buyer) problems.push(t("The arbiter must be independent of seller and buyer."));
+  if (!reference.trim()) problems.push(t("Add an invoice reference."));
+  if (milestones.some((m, i) => !m.title.trim() || bpsList[i] === null)) problems.push(t("Every milestone needs a name and a share."));
+  if (bpsTotal !== BPS_TOTAL) problems.push(t("Milestone shares must add up to 100%."));
 
   async function onSubmit() {
     if (!wallet.address || !amount || problems.length) return;
@@ -153,26 +159,26 @@ export default function NewDealPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-10">
-      <h1 className="text-3xl font-semibold tracking-tight">New deal</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">{t("New deal")}</h1>
       <p className="mt-2 text-muted">
-        You are the seller. Invoice in your currency; the contract locks the USDC amount when you create the deal.
+        {t("You are the seller. Invoice in your currency; the contract locks the USDC amount when you create the deal.")}
       </p>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="space-y-6">
           <Card>
-            <h2 className="mb-4 font-semibold">Invoice</h2>
+            <h2 className="mb-4 font-semibold">{t("Invoice")}</h2>
             <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
-              <Field label="Currency">
+              <Field label={t("Currency")}>
                 <select className={inputClass} value={currency} onChange={(e) => setCurrency(e.target.value)}>
                   {CURRENCIES.map((c) => (
                     <option key={c.code} value={c.code}>
-                      {c.code} · {c.name}
+                      {c.code} · {t(c.name)}
                     </option>
                   ))}
                 </select>
               </Field>
-              <Field label={`Amount (${currency})`} hint={amount ? formatInvoice(amount, currency) : "Up to 2 decimals"}>
+              <Field label={t("Amount ({currency})", { currency })} hint={amount ? formatInvoice(amount, currency) : t("Up to 2 decimals")}>
                 <input
                   className={`${inputClass} num`}
                   inputMode="decimal"
@@ -183,7 +189,7 @@ export default function NewDealPage() {
               </Field>
             </div>
             <div className="mt-4">
-              <Field label="Reference" hint="Invoice number and goods, visible to both parties and stored on-chain.">
+              <Field label={t("Reference")} hint={t("Invoice number and goods, visible to both parties and stored on-chain.")}>
                 <input
                   className={inputClass}
                   value={reference}
@@ -196,17 +202,17 @@ export default function NewDealPage() {
           </Card>
 
           <Card>
-            <h2 className="mb-4 font-semibold">Parties</h2>
+            <h2 className="mb-4 font-semibold">{t("Parties")}</h2>
             <div className="space-y-4">
               <div>
-                <span className="mb-1.5 block text-sm font-medium">Seller (you)</span>
+                <span className="mb-1.5 block text-sm font-medium">{t("Seller (you)")}</span>
                 {wallet.address ? (
                   <Address value={wallet.address} label={wallet.label ?? undefined} />
                 ) : (
-                  <span className="text-sm text-muted">Connect your wallet from the top right.</span>
+                  <span className="text-sm text-muted">{t("Connect your wallet from the top right.")}</span>
                 )}
               </div>
-              <Field label="Buyer address" hint="The importer who will fund the escrow.">
+              <Field label={t("Buyer address")} hint={t("The importer who will fund the escrow.")}>
                 <input
                   className={`${inputClass} font-mono`}
                   value={buyer}
@@ -225,17 +231,17 @@ export default function NewDealPage() {
                         onClick={() => setBuyer(a.address)}
                         className="rounded-md border border-dashed border-line px-2 py-1 text-xs text-muted hover:text-ink"
                       >
-                        use dev {a.label}
+                        {t("use demo {role}", { role: t(a.label) })}
                       </button>
                     ))}
                 </div>
               )}
               <Field
-                label="Arbiter"
+                label={t("Arbiter")}
                 hint={
                   arbiter === DEFAULT_ARBITER.address
-                    ? `${DEFAULT_ARBITER.label}. Resolves disputes in the escrow.`
-                    : "Resolves disputes in the escrow. Must be independent of both parties."
+                    ? `${t(DEFAULT_ARBITER.label)}. ${t("Resolves disputes in the escrow.")}`
+                    : t("Resolves disputes in the escrow. Must be independent of both parties.")
                 }
               >
                 <input
@@ -249,16 +255,19 @@ export default function NewDealPage() {
 
           <Card>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-semibold">Milestones</h2>
+              <h2 className="font-semibold">{t("Milestones")}</h2>
               <div className="flex flex-wrap gap-1.5">
-                {PRESETS.map((p) => (
+                {PRESETS.map((p, pi) => (
                   <button
                     key={p.label}
                     type="button"
-                    onClick={() => setMilestones(p.items.map((i) => ({ ...i })))}
+                    onClick={() => {
+                      setPreset(pi);
+                      setCustom(null);
+                    }}
                     className="rounded-md border border-line px-2.5 py-1 text-xs hover:border-ink/40"
                   >
-                    {p.label}
+                    {t(p.label)}
                   </button>
                 ))}
               </div>
@@ -270,7 +279,7 @@ export default function NewDealPage() {
                   <input
                     className={inputClass}
                     value={m.title}
-                    placeholder="Milestone name"
+                    placeholder={t("Milestone name")}
                     onChange={(e) =>
                       setMilestones((ms) => ms.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))
                     }
@@ -291,7 +300,7 @@ export default function NewDealPage() {
                     disabled={milestones.length === 1}
                     onClick={() => setMilestones((ms) => ms.filter((_, j) => j !== i))}
                     className="h-8 w-8 rounded-md text-muted hover:bg-ink/5 hover:text-bad disabled:opacity-30"
-                    aria-label="Remove milestone"
+                    aria-label={t("Remove milestone")}
                   >
                     ×
                   </button>
@@ -305,9 +314,9 @@ export default function NewDealPage() {
                 onClick={() => setMilestones((ms) => [...ms, { title: "", percent: "" }])}
                 className="text-sm font-medium text-accent hover:text-accent-strong disabled:opacity-40"
               >
-                + Add milestone
+                + {t("Add milestone")}
               </button>
-              <Badge tone={bpsTotal === BPS_TOTAL ? "ok" : "warn"}>Total {bpsTotal / 100}%</Badge>
+              <Badge tone={bpsTotal === BPS_TOTAL ? "ok" : "warn"}>{t("Total {pct}%", { pct: bpsTotal / 100 })}</Badge>
             </div>
           </Card>
         </div>
@@ -318,40 +327,40 @@ export default function NewDealPage() {
             <div className="flex items-center gap-3 border-b border-line px-6 py-4">
               <CountryMark iso={info.iso} />
               <div>
-                <p className="text-sm font-semibold">Locked quote preview</p>
-                <p className="text-xs text-muted">{SOURCE_LABEL[info.source]}</p>
+                <p className="text-sm font-semibold">{t("Locked quote preview")}</p>
+                <p className="text-xs text-muted">{t(SOURCE_LABEL[info.source])}</p>
               </div>
               {quoting && <Spinner className="ml-auto text-muted" />}
             </div>
             <div className="px-6 py-5">
               {preview ? (
                 <>
-                  <p className="text-xs text-muted">Buyer pays into escrow</p>
+                  <p className="text-xs text-muted">{t("Buyer pays into escrow")}</p>
                   <p className="num mt-1 text-3xl font-semibold tracking-tight">{formatUsdc(preview.usdc_amount)}</p>
                   <p className="num mt-1 text-sm text-muted">
-                    for {formatInvoice(preview.invoice_amount, currency)}
+                    {t("for {amount}", { amount: formatInvoice(preview.invoice_amount, currency) })}
                   </p>
                   <dl className="mt-4 space-y-1.5 text-sm">
                     <div className="flex justify-between">
-                      <dt className="text-muted">Rate</dt>
+                      <dt className="text-muted">{t("Rate")}</dt>
                       <dd className="num">{formatPerUsd(preview.rate, preview.rate_decimals, currency)}</dd>
                     </div>
                     <div className="flex justify-between">
-                      <dt className="text-muted">Oracle update</dt>
-                      <dd>{timeAgo(preview.rate_timestamp)}</dd>
+                      <dt className="text-muted">{t("Oracle update")}</dt>
+                      <dd>{t(timeAgo(preview.rate_timestamp))}</dd>
                     </div>
                   </dl>
                   <dl className="mt-4 space-y-1.5 border-t border-line pt-4 text-sm">
                     <div className="flex justify-between">
-                      <dt className="text-muted">Trato fee ({PLATFORM_FEE_BPS / 100}%)</dt>
+                      <dt className="text-muted">{t("Trato fee ({pct}%)", { pct: PLATFORM_FEE_BPS / 100 })}</dt>
                       <dd className="num text-muted">− {formatUsdc(feeBreakdown(preview.usdc_amount).trato)}</dd>
                     </div>
                     <div className="flex justify-between">
-                      <dt className="text-muted">Escrow fee ({TW_FEE_BPS / 100}%)</dt>
+                      <dt className="text-muted">{t("Escrow fee ({pct}%)", { pct: TW_FEE_BPS / 100 })}</dt>
                       <dd className="num text-muted">− {formatUsdc(feeBreakdown(preview.usdc_amount).escrow)}</dd>
                     </div>
                     <div className="flex justify-between font-medium">
-                      <dt>You receive</dt>
+                      <dt>{t("You receive")}</dt>
                       <dd className="num">{formatUsdc(feeBreakdown(preview.usdc_amount).net)}</dd>
                     </div>
                   </dl>
@@ -360,7 +369,7 @@ export default function NewDealPage() {
                       {splitLikeContract(preview.usdc_amount, bpsList.map((b) => b ?? 0)).map((part, i) => (
                         <li key={i} className="flex justify-between gap-3">
                           <span className="truncate text-muted">
-                            {(bpsList[i] ?? 0) / 100}% · {milestones[i].title || "Untitled"}
+                            {(bpsList[i] ?? 0) / 100}% · {milestones[i].title || t("Untitled")}
                           </span>
                           <span className="num shrink-0">{formatUsdc(part)}</span>
                         </li>
@@ -369,19 +378,19 @@ export default function NewDealPage() {
                   )}
                 </>
               ) : quoteError ? (
-                <Notice tone="warn">{quoteError}</Notice>
+                <Notice tone="warn">{t(quoteError)}</Notice>
               ) : (
-                <p className="text-sm text-muted">Enter an amount to see the USDC price.</p>
+                <p className="text-sm text-muted">{t("Enter an amount to see the USDC price.")}</p>
               )}
             </div>
           </Card>
 
           <Card>
-            <Field label="Quote valid for" hint="The buyer must accept before it expires, or you re-quote.">
+            <Field label={t("Quote valid for")} hint={t("The buyer must accept before it expires, or you re-quote.")}>
               <select className={inputClass} value={ttl} onChange={(e) => setTtl(Number(e.target.value))}>
                 {TTL_OPTIONS.map((o) => (
                   <option key={o.value} value={o.value}>
-                    {o.label}
+                    {t(o.label)}
                   </option>
                 ))}
               </select>
@@ -395,7 +404,7 @@ export default function NewDealPage() {
             )}
             {submitError && (
               <div className="mt-4">
-                <Notice tone="bad">{submitError}</Notice>
+                <Notice tone="bad">{t(submitError)}</Notice>
               </div>
             )}
             <Button
@@ -404,7 +413,7 @@ export default function NewDealPage() {
               busy={submitting}
               onClick={onSubmit}
             >
-              {submitting ? "Waiting for signature…" : "Create deal and lock rate"}
+              {t(submitting ? "Waiting for signature…" : "Create deal and lock rate")}
             </Button>
           </Card>
         </aside>

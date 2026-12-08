@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { loadTimeline, type EventTone, type TimelineEvent } from "@/lib/timeline";
+import { useLang, useT } from "@/lib/i18n";
 import type { Deal } from "@/lib/trato";
 import { Card, Skeleton, TxLink } from "./ui";
 
@@ -30,16 +31,18 @@ export function Timeline({ deal, version }: { deal: Deal; version: number }) {
   }, [key]);
 
   const current = state.key === key ? state : {};
+  const t = useT();
+  const lang = useLang();
 
   return (
     <Card>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-semibold">Activity</h2>
+        <h2 className="font-semibold">{t("Activity")}</h2>
       </div>
-      <p className="mt-1 text-xs text-muted">Read from Stellar events. Every entry links to its transaction.</p>
+      <p className="mt-1 text-xs text-muted">{t("Read from Stellar events. Every entry links to its transaction.")}</p>
 
       {current.error ? (
-        <p className="mt-4 text-sm text-muted">Could not load the history right now.</p>
+        <p className="mt-4 text-sm text-muted">{t("Could not load the history right now.")}</p>
       ) : !current.events ? (
         <div className="mt-5 space-y-4">
           {[0, 1, 2].map((i) => (
@@ -53,18 +56,19 @@ export function Timeline({ deal, version }: { deal: Deal; version: number }) {
               <span className={`absolute top-1.5 left-0 h-[11px] w-[11px] rounded-full ring-4 ring-card ${DOT[e.tone]}`} />
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <p className="text-sm font-medium">
-                  {e.title}
+                  {t(e.title)}
+                  {e.subject && ` · ${t(e.subject)}`}
                   <span className="ml-2 rounded bg-ink/5 px-1.5 py-0.5 align-middle text-[10px] font-normal text-muted">
                     {e.source === "trato" ? "Trato" : "Escrow"}
                   </span>
                 </p>
                 <time className="num text-xs text-muted" dateTime={e.at.toISOString()}>
-                  {e.at.toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                  {e.at.toLocaleString(lang === "es" ? "es-ES" : "en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" })}
                 </time>
               </div>
               {(e.detail || e.tx) && (
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted">
-                  {e.detail && <span className="num">{e.detail}</span>}
+                  {e.detail && <span className="num">{t(e.detail)}</span>}
                   <TxLink hash={e.tx} />
                 </p>
               )}

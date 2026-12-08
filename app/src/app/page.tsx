@@ -1,8 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import { DealTicket } from "@/components/deal-ticket";
 import { LiveRates } from "@/components/live-rates";
 import { NetworkStats } from "@/components/network-stats";
 import { CONTRACTS, NETWORK, USDC } from "@/lib/config";
+import { useT } from "@/lib/i18n";
 
 const STEPS = [
   {
@@ -42,42 +45,41 @@ const COMPARISON: { row: string; wire: string; lc: string; trato: string }[] = [
 const explorer = (kind: "contract" | "account", id: string) => `${NETWORK.explorer}/${kind}/${id}`;
 
 export default function Home() {
+  const t = useT();
   return (
     <div className="mx-auto max-w-6xl px-6">
       {/* Hero */}
       <section className="grid items-center gap-14 py-16 lg:grid-cols-[1.05fr_1fr] lg:py-24">
         <div>
           <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-accent">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" /> Cross-border trade on Stellar
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" /> {t("Cross-border trade on Stellar")}
           </p>
           <h1 className="text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">
-            Invoice in your currency.
+            {t("Invoice in your currency.")}
             <br />
-            <span className="text-accent">Settle in USDC.</span>
+            <span className="text-accent">{t("Settle in USDC.")}</span>
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
-            Trato lets exporters and importers across Latin America and Türkiye close deals with an exchange rate locked
-            on-chain and payment released milestone by milestone. No SWIFT wait, no letter of credit, no currency
-            surprise.
+            {t("Trato lets exporters and importers across Latin America and Türkiye close deals with an exchange rate locked on-chain and payment released milestone by milestone. No SWIFT wait, no letter of credit, no currency surprise.")}
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
               href="/deals/new"
               className="rounded-lg bg-accent px-5 py-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-accent-strong"
             >
-              Create a deal
+              {t("Create a deal")}
             </Link>
             <Link
               href="/deals"
               className="rounded-lg border border-line bg-card px-5 py-3 text-sm font-medium transition-colors hover:border-ink/40"
             >
-              Browse deals
+              {t("Browse deals")}
             </Link>
           </div>
           <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
-            <li>✓ Sign in with a passkey</li>
-            <li>✓ 7 currencies</li>
-            <li>✓ Live on Stellar testnet</li>
+            <li>✓ {t("Sign in with a passkey")}</li>
+            <li>✓ {t("7 currencies")}</li>
+            <li>✓ {t("Live on Stellar testnet")}</li>
           </ul>
         </div>
         <DealTicket />
@@ -91,9 +93,9 @@ export default function Home() {
       {/* How it works */}
       <section className="border-t border-line py-16">
         <SectionHead
-          kicker="How it works"
-          title="From invoice to payout in four steps"
-          body="Each step is a call on a Stellar smart contract, so both sides see the same state at the same time."
+          kicker={t("How it works")}
+          title={t("From invoice to payout in four steps")}
+          body={t("Each step is a call on a Stellar smart contract, so both sides see the same state at the same time.")}
         />
         <ol className="relative mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <div aria-hidden className="absolute top-5 right-8 left-8 hidden h-px bg-line lg:block" />
@@ -102,8 +104,8 @@ export default function Home() {
               <span className="relative z-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card font-mono text-sm text-accent">
                 {s.n}
               </span>
-              <h3 className="mt-4 font-semibold">{s.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{s.body}</p>
+              <h3 className="mt-4 font-semibold">{t(s.title)}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{t(s.body)}</p>
               <p className="mt-3 inline-block rounded-md bg-ink/5 px-2 py-0.5 font-mono text-[11px] text-ink/70">{s.tag}</p>
             </li>
           ))}
@@ -114,18 +116,18 @@ export default function Home() {
       <section className="grid gap-10 border-t border-line py-16 lg:grid-cols-[1fr_1.1fr]">
         <div>
           <SectionHead
-            kicker="Live FX"
-            title="The rate comes from an oracle, not from us"
-            body="When a deal is created the contract itself reads Reflector's FX feed, rejects prices older than 30 minutes and stores the rate with its timestamp. Nobody can quote a better or worse rate by hand."
+            kicker={t("Live FX")}
+            title={t("The rate comes from an oracle, not from us")}
+            body={t("When a deal is created the contract itself reads Reflector's FX feed, rejects prices older than 30 minutes and stores the rate with its timestamp. Nobody can quote a better or worse rate by hand.")}
           />
           <div className="mt-8 space-y-4 text-sm">
             <SourceRow
               title="Reflector FX · testnet"
-              body="ARS, BRL and MXN are read directly from Reflector's testnet oracle."
+              body={t("ARS, BRL and MXN are read directly from Reflector's testnet oracle.")}
             />
             <SourceRow
               title="Reflector FX · mainnet relay"
-              body="TRY, CLP, COP and PEN only exist on Reflector mainnet. A relayer copies those prices, with their original timestamps, into Trato's proxy oracle every few minutes."
+              body={t("TRY, CLP, COP and PEN only exist on Reflector mainnet. A relayer copies those prices, with their original timestamps, into Trato's proxy oracle every few minutes.")}
             />
           </div>
         </div>
@@ -135,27 +137,27 @@ export default function Home() {
       {/* Comparison */}
       <section className="border-t border-line py-16">
         <SectionHead
-          kicker="Why Trato"
-          title="Compared with how trade is paid today"
-          body="Typical figures for a mid-size shipment between Latin America and Türkiye."
+          kicker={t("Why Trato")}
+          title={t("Compared with how trade is paid today")}
+          body={t("Typical figures for a mid-size shipment between Latin America and Türkiye.")}
         />
         <div className="mt-10 overflow-x-auto rounded-2xl border border-line bg-card">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead>
               <tr className="border-b border-line text-xs text-muted">
                 <th className="px-5 py-3 font-medium" />
-                <th className="px-5 py-3 font-medium">Bank wire (SWIFT)</th>
-                <th className="px-5 py-3 font-medium">Letter of credit</th>
+                <th className="px-5 py-3 font-medium">{t("Bank wire (SWIFT)")}</th>
+                <th className="px-5 py-3 font-medium">{t("Letter of credit")}</th>
                 <th className="bg-accent-soft/60 px-5 py-3 font-semibold text-accent-strong">Trato</th>
               </tr>
             </thead>
             <tbody>
               {COMPARISON.map((r) => (
                 <tr key={r.row} className="border-b border-line last:border-0">
-                  <td className="px-5 py-3.5 font-medium">{r.row}</td>
-                  <td className="px-5 py-3.5 text-muted">{r.wire}</td>
-                  <td className="px-5 py-3.5 text-muted">{r.lc}</td>
-                  <td className="bg-accent-soft/30 px-5 py-3.5 font-medium">{r.trato}</td>
+                  <td className="px-5 py-3.5 font-medium">{t(r.row)}</td>
+                  <td className="px-5 py-3.5 text-muted">{t(r.wire)}</td>
+                  <td className="px-5 py-3.5 text-muted">{t(r.lc)}</td>
+                  <td className="bg-accent-soft/30 px-5 py-3.5 font-medium">{t(r.trato)}</td>
                 </tr>
               ))}
             </tbody>
@@ -166,19 +168,19 @@ export default function Home() {
       {/* Architecture */}
       <section className="border-t border-line py-16">
         <SectionHead
-          kicker="Under the hood"
-          title="Every piece is on-chain and open to inspect"
-          body="Click any box to see the contract or account on Stellar Expert."
+          kicker={t("Under the hood")}
+          title={t("Every piece is on-chain and open to inspect")}
+          body={t("Click any box to see the contract or account on Stellar Expert.")}
         />
         <div className="mt-10 grid items-stretch gap-4 lg:grid-cols-[1fr_auto_1.2fr_auto_1fr]">
           <div className="flex flex-col gap-4">
             <ArchBox
               title="Reflector FX oracle"
-              sub="testnet · ARS, BRL, MXN"
+              sub={t("testnet · ARS, BRL, MXN")}
               href={explorer("contract", "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W")}
             />
             <ArchBox
-              title="Mainnet relayer"
+              title={t("Mainnet relayer")}
               sub="GitHub Actions · TRY, CLP, COP, PEN"
               href="https://github.com/0xLiaru/trato/actions/workflows/relay-fx.yml"
             />
@@ -186,14 +188,14 @@ export default function Home() {
           <Arrow />
           <div className="flex flex-col gap-4">
             <ArchBox
-              title="FX proxy oracle"
-              sub="Soroban · routes each currency to its source"
+              title={t("FX proxy oracle")}
+              sub={t("Soroban · routes each currency to its source")}
               href={explorer("contract", CONTRACTS.fxProxy)}
               emphasis
             />
             <ArchBox
-              title="Trato deal contract"
-              sub="Soroban · terms, locked rate, milestones, document stamps"
+              title={t("Trato deal contract")}
+              sub={t("Soroban · terms, locked rate, milestones, document stamps")}
               href={explorer("contract", CONTRACTS.trato)}
               emphasis
             />
@@ -202,14 +204,14 @@ export default function Home() {
           <div className="flex flex-col gap-4">
             <ArchBox
               title="Trustless Work escrow"
-              sub="multi-release · one per deal"
+              sub={t("multi-release · one per deal")}
               href="https://www.trustlesswork.com"
             />
-            <ArchBox title="USDC" sub="Circle testnet asset" href={explorer("account", USDC.issuer)} />
+            <ArchBox title="USDC" sub={t("Circle testnet asset")} href={explorer("account", USDC.issuer)} />
           </div>
         </div>
         <p className="mt-6 text-center text-xs text-muted">
-          22 contract tests · open source on{" "}
+          {t("22 contract tests · open source on")}{" "}
           <a href="https://github.com/0xLiaru/trato" className="underline decoration-dotted hover:text-ink">
             GitHub
           </a>
@@ -220,17 +222,16 @@ export default function Home() {
       <section className="mb-16 rounded-3xl bg-ink px-8 py-12 text-paper sm:px-12">
         <div className="flex flex-wrap items-center justify-between gap-6">
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight">Try a full deal in two minutes</h2>
+            <h2 className="text-2xl font-semibold tracking-tight">{t("Try a full deal in two minutes")}</h2>
             <p className="mt-2 max-w-xl text-sm text-paper/70">
-              Create an account with a passkey, invoice in your currency, and watch the rate lock and the escrow pay out
-              on Stellar testnet.
+              {t("Create an account with a passkey, invoice in your currency, and watch the rate lock and the escrow pay out on Stellar testnet.")}
             </p>
           </div>
           <Link
             href="/deals/new"
             className="rounded-lg bg-accent px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-accent-strong"
           >
-            Create a deal →
+            {t("Create a deal")} →
           </Link>
         </div>
       </section>
