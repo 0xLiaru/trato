@@ -37,4 +37,4 @@ Add a testnet key (from dapp.trustlesswork.com) to `app/.env.local`:
 TRUSTLESS_WORK_API_KEY=...
 ```
 
-Before the escrow opens, seller and buyer each add a USDC trustline from the deal page. On testnet the buyer can swap XLM for test USDC on the DEX in one click. Trustless Work keeps a 0.3% protocol fee per payout; Trato adds none.
+Before the escrow opens, seller and buyer each add a USDC trustline from the deal page. On testnet the buyer can swap XLM for test USDC on the DEX in one click. Every payout carries a 0.5% Trato fee (to the platform address) and Trustless Work's 0.3% protocol fee, both taken by the escrow from the gross milestone amount.

@@ -19,14 +19,11 @@ import {
   type EscrowMilestone,
   type MilestoneStage,
 } from "@/lib/escrow";
-import { NETWORK } from "@/lib/config";
+import { feeBreakdown, NETWORK, PLATFORM_FEE_BPS, TW_FEE_BPS } from "@/lib/config";
 import { formatUsdc, toHex } from "@/lib/format";
 import { addUsdcTrustline, buyTestUsdc, usdcStatus, type UsdcStatus } from "@/lib/usdc";
 import type { Deal } from "@/lib/trato";
 import { Badge, Button, Notice } from "./ui";
-
-/** Trustless Work protocol fee, observed on testnet payouts. */
-const TW_FEE_PCT = 0.3;
 
 export type Role = "seller" | "buyer" | "arbiter" | null;
 
@@ -248,9 +245,7 @@ export function EscrowFunding({
         ) : (
           <Badge tone="bad">Escrow terms differ from the deal</Badge>
         )}
-        <p className="mt-2 text-xs text-muted">
-          Trustless Work keeps a {TW_FEE_PCT}% protocol fee on each payout; Trato adds no fee.
-        </p>
+        <FeeTable deal={deal} escrow={escrow} />
       </div>
 
       {role === "buyer" && me && missing > 0 && (
@@ -291,6 +286,32 @@ export function EscrowFunding({
           Your USDC balance: <span className="num">{usdc.usdc.toLocaleString("en-US", { maximumFractionDigits: 2 })}</span>
         </p>
       )}
+    </div>
+  );
+}
+
+function FeeTable({ deal, escrow }: { deal: Deal; escrow: EscrowInfo }) {
+  // Escrows opened before the fee existed carry platformFee 0: use what this escrow stores.
+  const bps = Math.round((escrow.platformFee ?? PLATFORM_FEE_BPS / 100) * 100);
+  const f = feeBreakdown(deal.usdc_amount, bps);
+  const tratoPct = (bps / 100).toString();
+  return (
+    <dl className="mt-3 space-y-1 rounded-lg bg-paper px-3 py-2.5 text-xs">
+      <FeeRow label="Escrowed by the buyer" value={formatUsdc(f.gross)} />
+      <FeeRow label={`Trato fee (${tratoPct}%)`} value={`− ${formatUsdc(f.trato)}`} muted />
+      <FeeRow label={`Trustless Work fee (${TW_FEE_BPS / 100}%)`} value={`− ${formatUsdc(f.escrow)}`} muted />
+      <div className="border-t border-line pt-1">
+        <FeeRow label="Seller receives" value={formatUsdc(f.net)} strong />
+      </div>
+    </dl>
+  );
+}
+
+function FeeRow({ label, value, muted, strong }: { label: string; value: string; muted?: boolean; strong?: boolean }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt className={muted ? "text-muted" : ""}>{label}</dt>
+      <dd className={`num ${strong ? "font-semibold" : muted ? "text-muted" : ""}`}>{value}</dd>
     </div>
   );
 }

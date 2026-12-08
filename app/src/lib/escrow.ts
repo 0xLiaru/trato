@@ -3,7 +3,7 @@
 // signed XDR is then submitted through Trustless Work's send-transaction helper.
 
 import type { SignTransaction } from "@stellar/stellar-sdk/contract";
-import { NETWORK, PLATFORM_ADDRESS, USDC, USDC_DECIMALS } from "./config";
+import { NETWORK, PLATFORM_ADDRESS, PLATFORM_FEE_BPS, USDC, USDC_DECIMALS } from "./config";
 import type { Deal } from "./trato";
 
 export interface EscrowMilestone {
@@ -29,6 +29,7 @@ export interface EscrowInfo {
     disputeResolver: string;
   };
   trustline: { address: string; symbol?: string; name?: string };
+  platformFee?: number;
 }
 
 interface TwResponse {
@@ -109,7 +110,7 @@ export async function deployEscrow(deal: Deal, signer: string, sign: SignTransac
       releaseSigner: deal.buyer,
       disputeResolver: deal.arbiter,
     },
-    platformFee: 0,
+    platformFee: PLATFORM_FEE_BPS / 100, // percent, e.g. 0.5
     milestones: deal.milestones.map((m) => ({
       description: m.title,
       amount: usdcToNumber(m.usdc_amount),

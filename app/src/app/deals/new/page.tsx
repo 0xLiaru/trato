@@ -4,7 +4,17 @@ import { StrKey } from "@stellar/stellar-sdk";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Address, Badge, Button, Card, CountryMark, Field, inputClass, Notice, Spinner } from "@/components/ui";
-import { BPS_TOTAL, CURRENCIES, currencyInfo, DEFAULT_ARBITER, INVOICE_DECIMALS, SOURCE_LABEL } from "@/lib/config";
+import {
+  BPS_TOTAL,
+  CURRENCIES,
+  currencyInfo,
+  DEFAULT_ARBITER,
+  feeBreakdown,
+  INVOICE_DECIMALS,
+  PLATFORM_FEE_BPS,
+  SOURCE_LABEL,
+  TW_FEE_BPS,
+} from "@/lib/config";
 import { formatInvoice, formatPerUsd, formatUsdc, parseAmount, timeAgo } from "@/lib/format";
 import { describeError, getQuote, submit, writeClient, type Quote } from "@/lib/trato";
 import { useWallet } from "@/lib/wallet";
@@ -329,6 +339,20 @@ export default function NewDealPage() {
                     <div className="flex justify-between">
                       <dt className="text-muted">Oracle update</dt>
                       <dd>{timeAgo(preview.rate_timestamp)}</dd>
+                    </div>
+                  </dl>
+                  <dl className="mt-4 space-y-1.5 border-t border-line pt-4 text-sm">
+                    <div className="flex justify-between">
+                      <dt className="text-muted">Trato fee ({PLATFORM_FEE_BPS / 100}%)</dt>
+                      <dd className="num text-muted">− {formatUsdc(feeBreakdown(preview.usdc_amount).trato)}</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt className="text-muted">Escrow fee ({TW_FEE_BPS / 100}%)</dt>
+                      <dd className="num text-muted">− {formatUsdc(feeBreakdown(preview.usdc_amount).escrow)}</dd>
+                    </div>
+                    <div className="flex justify-between font-medium">
+                      <dt>You receive</dt>
+                      <dd className="num">{formatUsdc(feeBreakdown(preview.usdc_amount).net)}</dd>
                     </div>
                   </dl>
                   {bpsTotal === BPS_TOTAL && (
