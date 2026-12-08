@@ -115,7 +115,7 @@ async function pushToTestnet(prices) {
 }
 
 function required(name) {
-  const v = process.env[name];
+  const v = process.env[name]?.trim();
   if (!v) throw new Error(`missing env ${name}`);
   return v;
 }
