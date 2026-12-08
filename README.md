@@ -101,7 +101,7 @@ npm run dev                # web app on http://localhost:3000 (see app/README.md
 - [x] Web app: create deal with live quote, accept, re-quote, cancel, stamp and verify documents
 - [x] Web app: fund and release milestones through the escrow
   - End-to-end on testnet: deal #2 (500,000 TRY → 9,795.10 USDC), escrow [`CBESJP…LBJRJL`](https://stellar.expert/explorer/testnet/contract/CBESJPGRVBCJBGXSGSLXYMD7YVEC37ZOJM2K45MI7TMFBF2ICZLBJRJL): milestone 1 approved and paid, milestone 2 disputed and split 50/50 by the arbiter, deal completed
-- [ ] Passkey sign-in
+- [x] Passkey sign-in (Stellar account derived from the passkey via WebAuthn PRF; no extension, no seed phrase)
 - [ ] English and Spanish UI
 - [ ] Live demo
 

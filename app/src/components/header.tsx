@@ -100,7 +100,9 @@ function WalletButton() {
           {w.address ? (
             <>
               <p className="px-3 py-2 text-xs text-muted">
-                Connected with {w.kind === "dev" ? "a local dev account" : "Freighter"}
+                {w.kind === "passkey"
+                  ? "Signed in with a passkey"
+                  : `Connected with ${w.kind === "dev" ? "a local dev account" : "Freighter"}`}
               </p>
               <p className="break-all px-3 pb-3 font-mono text-xs">{w.address}</p>
               <MenuItem
@@ -114,6 +116,29 @@ function WalletButton() {
             </>
           ) : (
             <>
+              {w.passkeyAvailable && (
+                <>
+                  <MenuItem
+                    onClick={async () => {
+                      setOpen(false);
+                      await w.signInWithPasskey();
+                    }}
+                  >
+                    <span className="font-medium">Sign in with passkey</span>
+                    <span className="block text-xs text-muted">Face ID, Touch ID or Windows Hello</span>
+                  </MenuItem>
+                  <MenuItem
+                    onClick={async () => {
+                      setOpen(false);
+                      await w.createPasskeyAccount();
+                    }}
+                  >
+                    <span className="font-medium">Create account with passkey</span>
+                    <span className="block text-xs text-muted">No extension or seed phrase. Funded on testnet.</span>
+                  </MenuItem>
+                  <div className="my-1 border-t border-line" />
+                </>
+              )}
               <MenuItem
                 onClick={async () => {
                   await w.connectFreighter();

@@ -10,8 +10,9 @@ import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk";
 import type { SignTransaction } from "@stellar/stellar-sdk/contract";
 import { createContext, useCallback, useContext, useMemo, useState, useSyncExternalStore } from "react";
 import { NETWORK } from "./config";
+import { createPasskey, ensureFunded, passkeySupported, unlockPasskey } from "./passkey";
 
-export type WalletKind = "freighter" | "dev";
+export type WalletKind = "freighter" | "dev" | "passkey";
 
 export interface DevAccount {
   label: string;
@@ -25,7 +26,10 @@ interface WalletState {
   connecting: boolean;
   error: string | null;
   devAccounts: DevAccount[];
+  passkeyAvailable: boolean;
   connectFreighter: () => Promise<void>;
+  createPasskeyAccount: () => Promise<void>;
+  signInWithPasskey: () => Promise<void>;
   connectDev: (address: string) => void;
   disconnect: () => void;
   signTransaction: SignTransaction;
@@ -67,18 +71,29 @@ function subscribeSession(onChange: () => void) {
   };
 }
 
-function writeSession(address: string | null, kind: WalletKind | null) {
-  if (address && kind) localStorage.setItem(STORAGE_KEY, JSON.stringify({ address, kind }));
+interface Session {
+  address: string;
+  kind: WalletKind;
+  credentialId?: string;
+}
+
+/** Passkey keys live in memory only, for this page session; a reload asks for the passkey again. */
+const unlockedPasskeys = new Map<string, Keypair>();
+
+function writeSession(address: string | null, kind: WalletKind | null, credentialId?: string) {
+  if (address && kind) localStorage.setItem(STORAGE_KEY, JSON.stringify({ address, kind, credentialId }));
   else localStorage.removeItem(STORAGE_KEY);
   window.dispatchEvent(new Event(SESSION_EVENT));
 }
 
-function parseSession(raw: string | null): { address: string; kind: WalletKind } | null {
+function parseSession(raw: string | null): Session | null {
   if (!raw) return null;
   try {
-    const s = JSON.parse(raw) as { address?: unknown; kind?: unknown };
-    if (typeof s.address === "string" && (s.kind === "freighter" || s.kind === "dev")) {
-      return { address: s.address, kind: s.kind };
+    const s = JSON.parse(raw) as { address?: unknown; kind?: unknown; credentialId?: unknown };
+    if (typeof s.address !== "string") return null;
+    if (s.kind === "freighter" || s.kind === "dev") return { address: s.address, kind: s.kind };
+    if (s.kind === "passkey" && typeof s.credentialId === "string") {
+      return { address: s.address, kind: "passkey", credentialId: s.credentialId };
     }
   } catch {
     // fall through
@@ -104,6 +119,12 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   }, [raw, devKeys]);
   const address = session?.address ?? null;
   const kind = session?.kind ?? null;
+  const credentialId = session?.credentialId;
+  const passkeyAvailable = useSyncExternalStore(
+    () => () => {},
+    passkeySupported,
+    () => false,
+  );
 
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -133,6 +154,29 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  /** Shared wrapper for passkey flows: derive the key, make sure the account exists, store the session. */
+  const passkeyFlow = useCallback(async (get: () => ReturnType<typeof unlockPasskey>) => {
+    setConnecting(true);
+    setError(null);
+    try {
+      const { credentialId: id, keypair } = await get();
+      const addr = keypair.publicKey();
+      await ensureFunded(addr);
+      unlockedPasskeys.set(addr, keypair);
+      writeSession(addr, "passkey", id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setConnecting(false);
+    }
+  }, []);
+
+  const createPasskeyAccount = useCallback(
+    () => passkeyFlow(() => createPasskey(`Trato ${new Date().toISOString().slice(0, 10)}`)),
+    [passkeyFlow],
+  );
+  const signInWithPasskey = useCallback(() => passkeyFlow(() => unlockPasskey()), [passkeyFlow]);
+
   const connectDev = useCallback(
     (a: string) => {
       if (devKeys.has(a)) {
@@ -143,16 +187,29 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     [devKeys],
   );
 
-  const disconnect = useCallback(() => writeSession(null, null), []);
+  const disconnect = useCallback(() => {
+    unlockedPasskeys.clear();
+    writeSession(null, null);
+  }, []);
 
   const signTransaction = useCallback<SignTransaction>(
     async (xdr, opts) => {
       if (!address || !kind) throw new Error("Connect a wallet first.");
-      if (kind === "dev") {
-        const entry = devKeys.get(address);
-        if (!entry) throw new Error("Unknown dev account.");
+      if (kind === "dev" || kind === "passkey") {
+        let kp: Keypair | undefined;
+        if (kind === "dev") {
+          kp = devKeys.get(address)?.kp;
+          if (!kp) throw new Error("Unknown dev account.");
+        } else {
+          kp = unlockedPasskeys.get(address);
+          if (!kp) {
+            kp = (await unlockPasskey(credentialId)).keypair;
+            if (kp.publicKey() !== address) throw new Error("That passkey belongs to a different account.");
+            unlockedPasskeys.set(address, kp);
+          }
+        }
         const tx = TransactionBuilder.fromXDR(xdr, opts?.networkPassphrase ?? NETWORK.passphrase);
-        tx.sign(entry.kp);
+        tx.sign(kp);
         return { signedTxXdr: tx.toXDR(), signerAddress: address };
       }
       const res = await freighterSign(xdr, {
@@ -162,7 +219,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       if (res.error) throw new Error(res.error.message ?? "Signing failed.");
       return { signedTxXdr: res.signedTxXdr, signerAddress: res.signerAddress };
     },
-    [address, kind, devKeys],
+    [address, kind, credentialId, devKeys],
   );
 
   const label = kind === "dev" && address ? (devKeys.get(address)?.label ?? null) : null;
@@ -174,7 +231,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     connecting,
     error,
     devAccounts,
+    passkeyAvailable,
     connectFreighter,
+    createPasskeyAccount,
+    signInWithPasskey,
     connectDev,
     disconnect,
     signTransaction,

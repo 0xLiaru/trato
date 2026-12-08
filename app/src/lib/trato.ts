@@ -36,7 +36,12 @@ export async function dealCount(): Promise<bigint> {
 
 export async function getQuote(currency: string, invoiceAmount: bigint): Promise<Quote> {
   const tx = await readClient().quote({ currency, invoice_amount: invoiceAmount });
-  return tx.result;
+  // A failed simulation (e.g. a stale price) leaves `result` empty instead of throwing.
+  const sim = tx.simulation as { error?: string } | undefined;
+  if (sim?.error) throw new Error(sim.error);
+  const q = tx.result as Quote | undefined;
+  if (!q || q.rate === undefined) throw new Error("Quote unavailable.");
+  return q;
 }
 
 /** Loads the latest `limit` deals, newest first. */

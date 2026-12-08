@@ -20,6 +20,7 @@ npm run build
 ## Wallets
 
 - **Freighter** (set to Testnet).
+- **Passkey.** "Create account with passkey" makes a passkey (Face ID, Touch ID, Windows Hello) and a Stellar account whose ed25519 key is derived from the passkey's WebAuthn PRF output with HKDF. The key is never stored: it is re-derived in memory after a passkey prompt, and the same synced passkey opens the same account on another device. New accounts are funded by Friendbot on testnet. Needs a PRF-capable provider (Chrome, Edge or Safari with iCloud Keychain, Google Password Manager, recent security keys).
 - **Dev accounts, local only.** Put testnet keys in `.env.local` to switch between seller, buyer and arbiter without a browser wallet. They are ignored in production builds and `.env*` files are gitignored.
 
 ```bash
