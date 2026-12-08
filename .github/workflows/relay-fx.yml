@@ -2,20 +2,38 @@ name: Relay FX prices to testnet
 
 # Copies TRY, CLP, COP and PEN rates from Reflector's mainnet FX oracle to Trato's
 # testnet fx-proxy, so testnet deals in those currencies always have a fresh rate.
+#
+# GitHub's cron is best effort and can skip runs for hours, so each run keeps relaying
+# every few minutes for most of the 6-hour job limit and then dispatches the next run
+# itself. The cron stays as a fallback that restarts the chain if it ever breaks.
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch:
+    inputs:
+      minutes:
+        description: How long this run keeps relaying before handing over
+        default: "340"
+      chain:
+        description: Dispatch the next run when done
+        type: boolean
+        default: true
 
+# One relayer at a time. A run that starts while another is active waits; the waiting
+# slot is replaced by newer triggers, so at most one run is ever queued.
 concurrency:
   group: relay-fx
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  actions: write
+
 jobs:
   relay:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 355
     defaults:
       run:
         working-directory: relayer
@@ -27,7 +45,22 @@ jobs:
           cache: npm
           cache-dependency-path: relayer/package-lock.json
       - run: npm ci
-      - run: node relay.mjs
+      - name: Relay every 5 minutes
         env:
           PROXY_ID: CA5IHH725PEPIGQJPAHIXBLXW5ANHHMRVCQ2IHUHFGTCBRGVIQUJGYF6
           RELAYER_SECRET: ${{ secrets.RELAYER_SECRET }}
+          MINUTES: ${{ inputs.minutes || '340' }}
+        run: |
+          end=$((SECONDS + MINUTES * 60))
+          while :; do
+            echo "::group::relay $(date -u +%H:%M:%S)"
+            node relay.mjs || echo "::warning::relay attempt failed, retrying next round"
+            echo "::endgroup::"
+            [ $((SECONDS + 300)) -lt "$end" ] || break
+            sleep 300
+          done
+      - name: Hand over to the next run
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.chain) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run relay-fx.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"

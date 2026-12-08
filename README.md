@@ -73,7 +73,7 @@ contracts/trato     Deal contract (Rust, Soroban)
 contracts/fx-proxy  SEP-40 proxy oracle (Rust, Soroban)
 relayer/            Mainnet → testnet FX relayer (Node.js)
 deployments/        Deployed contract addresses
-app/                Web app (Next.js, TypeScript) - coming next
+app/                Web app (Next.js 16, TypeScript, Tailwind)
 ```
 
 ## Develop
@@ -87,6 +87,9 @@ stellar contract build     # build the wasm files
 cd relayer && npm install
 npm run read               # print current mainnet FX prices
 npm run relay              # push them to the testnet proxy (needs .env, see .env.example)
+
+cd ../app && npm install
+npm run dev                # web app on http://localhost:3000 (see app/README.md)
 ```
 
 ## Status
@@ -94,9 +97,11 @@ npm run relay              # push them to the testnet proxy (needs .env, see .en
 - [x] Soroban deal contract with on-chain FX rate lock (16 tests)
 - [x] FX proxy oracle + mainnet relayer for TRY, CLP, COP, PEN (6 tests)
 - [x] Testnet deployment
-- [ ] Trustless Work escrow integration
-- [ ] Web app: create deal, fund, milestones, release
-- [ ] Passkey sign-in
+- [x] Trustless Work escrow integration (deploy, fund, deliver, approve, release, dispute, resolve)
+- [x] Web app: create deal with live quote, accept, re-quote, cancel, stamp and verify documents
+- [x] Web app: fund and release milestones through the escrow
+  - End-to-end on testnet: deal #2 (500,000 TRY → 9,795.10 USDC), escrow [`CBESJP…LBJRJL`](https://stellar.expert/explorer/testnet/contract/CBESJPGRVBCJBGXSGSLXYMD7YVEC37ZOJM2K45MI7TMFBF2ICZLBJRJL): milestone 1 approved and paid, milestone 2 disputed and split 50/50 by the arbiter, deal completed
+- [x] Passkey sign-in (Stellar account derived from the passkey via WebAuthn PRF; no extension, no seed phrase)
 - [ ] English and Spanish UI
 - [ ] Live demo
 

@@ -25,3 +25,6 @@ Thumbs.db
 
 # Soroban test snapshots
 test_snapshots/
+
+# Local tool config
+.claude/
