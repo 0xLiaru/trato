@@ -28,3 +28,6 @@ test_snapshots/
 
 # Local tool config
 .claude/
+
+# Vercel project link (local)
+.vercel

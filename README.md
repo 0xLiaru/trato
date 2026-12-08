@@ -4,6 +4,8 @@
 
 Trato is a cross-border trade payment app built on [Stellar](https://stellar.org) and [Soroban](https://developers.stellar.org/docs/build/smart-contracts/overview), built for the [Build Your Bridge Hackathon](https://demo.stellarpassport.xyz/hackathons/build-your-bridge-hackathon).
 
+**Live demo (Stellar testnet): https://trato-alpha.vercel.app**
+
 > 🚧 Work in progress: being built during the hackathon (Dec 8 – 20, 2026).
 
 ## The problem
@@ -103,7 +105,7 @@ npm run dev                # web app on http://localhost:3000 (see app/README.md
   - End-to-end on testnet: deal #2 (500,000 TRY → 9,795.10 USDC), escrow [`CBESJP…LBJRJL`](https://stellar.expert/explorer/testnet/contract/CBESJPGRVBCJBGXSGSLXYMD7YVEC37ZOJM2K45MI7TMFBF2ICZLBJRJL): milestone 1 approved and paid, milestone 2 disputed and split 50/50 by the arbiter, deal completed
 - [x] Passkey sign-in (Stellar account derived from the passkey via WebAuthn PRF; no extension, no seed phrase)
 - [ ] English and Spanish UI
-- [ ] Live demo
+- [x] Live demo on Vercel: https://trato-alpha.vercel.app
 
 ## License
 
