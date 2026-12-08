@@ -3,6 +3,7 @@
 import { StrKey } from "@stellar/stellar-sdk";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { ConnectGate } from "@/components/connect";
 import { Address, Badge, Button, Card, CountryMark, Field, inputClass, Notice, Spinner } from "@/components/ui";
 import {
   BPS_TOTAL,
@@ -15,8 +16,8 @@ import {
   SOURCE_LABEL,
   TW_FEE_BPS,
 } from "@/lib/config";
-import { formatInvoice, formatPerUsd, formatUsdc, parseAmount, timeAgo } from "@/lib/format";
-import { useT } from "@/lib/i18n";
+import { formatInvoice, formatPerUsd, formatUsdc, isCommaDecimal, parseAmount, timeAgo } from "@/lib/format";
+import { useLang, useT } from "@/lib/i18n";
 import { describeError, getQuote, submit, writeClient, type Quote } from "@/lib/trato";
 import { useWallet } from "@/lib/wallet";
 
@@ -77,6 +78,7 @@ export default function NewDealPage() {
   const router = useRouter();
   const wallet = useWallet();
   const t = useT();
+  const lang = useLang();
 
   const [currency, setCurrency] = useState("TRY");
   const [amountText, setAmountText] = useState("500000");
@@ -95,7 +97,8 @@ export default function NewDealPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const amount = useMemo(() => parseAmount(amountText, INVOICE_DECIMALS), [amountText]);
+  const commaDecimal = lang === "es";
+  const amount = useMemo(() => parseAmount(amountText, INVOICE_DECIMALS, commaDecimal), [amountText, commaDecimal]);
   const bpsList = milestones.map((m) => toBps(m.percent));
   const bpsTotal = bpsList.reduce<number>((s, b) => s + (b ?? 0), 0);
 
@@ -157,6 +160,20 @@ export default function NewDealPage() {
   const info = currencyInfo(currency);
   const preview = current?.quote ?? null;
 
+  if (!wallet.address) {
+    return (
+      <div className="mx-auto max-w-6xl px-6 py-10">
+        <h1 className="text-3xl font-semibold tracking-tight">{t("New deal")}</h1>
+        <div className="mt-8">
+          <ConnectGate
+            title={t("Connect your wallet to start")}
+            text={t("You create the deal as the seller, so Trato needs your account first. Sign in with a passkey or connect Freighter.")}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-6xl px-6 py-10">
       <h1 className="text-3xl font-semibold tracking-tight">{t("New deal")}</h1>
@@ -184,7 +201,7 @@ export default function NewDealPage() {
                   inputMode="decimal"
                   value={amountText}
                   onChange={(e) => setAmountText(e.target.value)}
-                  placeholder="500000.00"
+                  placeholder={isCommaDecimal() ? "500.000,00" : "500,000.00"}
                 />
               </Field>
             </div>

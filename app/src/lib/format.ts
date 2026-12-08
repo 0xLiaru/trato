@@ -1,13 +1,35 @@
 import { currencyInfo, INVOICE_DECIMALS, USDC_DECIMALS } from "./config";
 
+/**
+ * Number locale follows the UI language. Spanish uses the LatAm convention
+ * (1.234,56), which is what the target markets write on their invoices.
+ * The i18n layer sets it on every render, so client and server stay in step.
+ */
+let numLocale = "en-US";
+export function setNumberLang(lang: "en" | "es") {
+  numLocale = lang === "es" ? "es-CO" : "en-US";
+}
+export function isCommaDecimal(): boolean {
+  return numLocale !== "en-US";
+}
+
+/** Plain number in the current locale. */
+export function formatNumber(n: number, maxFraction = 2, minFraction = 0): string {
+  return new Intl.NumberFormat(numLocale, { minimumFractionDigits: minFraction, maximumFractionDigits: maxFraction }).format(n);
+}
+
 /** Converts an integer amount with `decimals` places into a JS number (display only). */
 export function toNumber(value: bigint | number | string, decimals: number): number {
   return Number(BigInt(value)) / 10 ** decimals;
 }
 
-/** Parses a user-typed decimal string ("12,500.50" or "12500.5") into minor units. */
-export function parseAmount(input: string, decimals: number): bigint | null {
-  const clean = input.replace(/[\s,_]/g, "");
+/**
+ * Parses a user-typed decimal string into minor units: "12,500.50" in English,
+ * "12.500,50" in Spanish. Spaces and underscores are ignored.
+ */
+export function parseAmount(input: string, decimals: number, commaDecimal = false): bigint | null {
+  let clean = input.replace(/[\s_]/g, "");
+  clean = commaDecimal ? clean.replace(/\./g, "").replace(",", ".") : clean.replace(/,/g, "");
   if (!/^\d+(\.\d*)?$/.test(clean)) return null;
   const [whole, frac = ""] = clean.split(".");
   if (frac.length > decimals) return null;
@@ -15,21 +37,13 @@ export function parseAmount(input: string, decimals: number): bigint | null {
 }
 
 export function formatInvoice(minor: bigint | number | string, code: string): string {
-  const n = new Intl.NumberFormat("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(toNumber(minor, INVOICE_DECIMALS));
+  const n = formatNumber(toNumber(minor, INVOICE_DECIMALS), 2, 2);
   return `${n} ${currencyInfo(code).code}`;
 }
 
 export function formatUsdc(units: bigint | number | string, maxFraction = 2): string {
   const n = toNumber(units, USDC_DECIMALS);
-  return (
-    new Intl.NumberFormat("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: maxFraction,
-    }).format(n) + " USDC"
-  );
+  return `${formatNumber(n, maxFraction, 2)} USDC`;
 }
 
 /** Rate = USD per 1 unit of currency, scaled by 10^decimals. Returns units per 1 USD. */
@@ -41,7 +55,7 @@ export function perUsd(rate: bigint | number | string, decimals: number): number
 export function formatPerUsd(rate: bigint | number | string, decimals: number, code: string): string {
   const v = perUsd(rate, decimals);
   const digits = v >= 100 ? 2 : 4;
-  return `1 USD = ${new Intl.NumberFormat("en-US", { maximumFractionDigits: digits }).format(v)} ${code}`;
+  return `1 USD = ${formatNumber(v, digits)} ${code}`;
 }
 
 export function shortAddress(addr: string, size = 4): string {

@@ -20,7 +20,7 @@ import {
   type MilestoneStage,
 } from "@/lib/escrow";
 import { feeBreakdown, NETWORK, PLATFORM_FEE_BPS, TW_FEE_BPS } from "@/lib/config";
-import { formatUsdc, toHex } from "@/lib/format";
+import { formatNumber, formatUsdc, toHex } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { addUsdcTrustline, buyTestUsdc, usdcStatus, type UsdcStatus } from "@/lib/usdc";
 import type { Deal } from "@/lib/trato";
@@ -226,17 +226,17 @@ export function EscrowFunding({
         <div className="flex items-baseline justify-between text-sm">
           <span className="text-muted">{t("Funded")}</span>
           <span className="num font-medium">
-            {funded.toLocaleString("en-US", { maximumFractionDigits: 2 })} / {formatUsdc(deal.usdc_amount)}
+            {formatNumber(funded)} / {formatUsdc(deal.usdc_amount)}
           </span>
         </div>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-line">
           <div className="h-full rounded-full bg-ok transition-all" style={{ width: `${pct}%` }} />
         </div>
         <p className="mt-2 text-xs text-muted">
-          {t("In escrow now:")} <span className="num">{balance.toLocaleString("en-US", { maximumFractionDigits: 2 })} USDC</span>
+          {t("In escrow now:")} <span className="num">{formatNumber(balance)} USDC</span>
           {released > 0 && (
             <>
-              {" · "}{t("distributed:")} <span className="num">{released.toLocaleString("en-US", { maximumFractionDigits: 2 })} USDC</span>
+              {" · "}{t("distributed:")} <span className="num">{formatNumber(released)} USDC</span>
             </>
           )}
         </p>
@@ -266,7 +266,7 @@ export function EscrowFunding({
               disabled={!usdc || usdc.usdc + 1e-7 < missing}
               onClick={() => run("Fund escrow", () => fundEscrow(escrow.contractId ?? deal.escrow!, missing, me, sign))}
             >
-              {t("Fund escrow")} · {missing.toLocaleString("en-US", { maximumFractionDigits: 2 })} USDC
+              {t("Fund escrow")} · {formatNumber(missing)} USDC
             </Button>
           }
         />
@@ -286,7 +286,7 @@ export function EscrowFunding({
       )}
       {role === "seller" && usdc?.hasTrustline && (
         <p className="text-xs text-muted">
-          {t("Your USDC balance:")} <span className="num">{usdc.usdc.toLocaleString("en-US", { maximumFractionDigits: 2 })}</span>
+          {t("Your USDC balance:")} <span className="num">{formatNumber(usdc.usdc)}</span>
         </p>
       )}
     </div>
@@ -297,13 +297,13 @@ function FeeTable({ deal, escrow }: { deal: Deal; escrow: EscrowInfo }) {
   // Escrows opened before the fee existed carry platformFee 0: use what this escrow stores.
   const bps = Math.round((escrow.platformFee ?? PLATFORM_FEE_BPS / 100) * 100);
   const f = feeBreakdown(deal.usdc_amount, bps);
-  const tratoPct = (bps / 100).toString();
+  const tratoPct = formatNumber(bps / 100);
   const t = useT();
   return (
     <dl className="mt-3 space-y-1 rounded-lg bg-paper px-3 py-2.5 text-xs">
       <FeeRow label={t("Escrowed by the buyer")} value={formatUsdc(f.gross)} />
       <FeeRow label={t("Trato fee ({pct}%)", { pct: tratoPct })} value={`− ${formatUsdc(f.trato)}`} muted />
-      <FeeRow label={t("Trustless Work fee ({pct}%)", { pct: TW_FEE_BPS / 100 })} value={`− ${formatUsdc(f.escrow)}`} muted />
+      <FeeRow label={t("Trustless Work fee ({pct}%)", { pct: formatNumber(TW_FEE_BPS / 100) })} value={`− ${formatUsdc(f.escrow)}`} muted />
       <div className="border-t border-line pt-1">
         <FeeRow label={t("Seller receives")} value={formatUsdc(f.net)} strong />
       </div>
@@ -364,7 +364,7 @@ function UsdcReadiness({
   return (
     <div className="space-y-2">
       <p className="text-xs text-muted">
-        {t("Your USDC:")} <span className="num font-medium text-ink">{usdc.usdc.toLocaleString("en-US", { maximumFractionDigits: 2 })}</span>
+        {t("Your USDC:")} <span className="num font-medium text-ink">{formatNumber(usdc.usdc)}</span>
       </p>
       {short > 0 && (
         <Button
@@ -373,7 +373,7 @@ function UsdcReadiness({
           busy={busy === "Get test USDC"}
           onClick={() => run("Get test USDC", () => buyTestUsdc(me, Math.ceil(short * 100) / 100, sign))}
         >
-          {t("Get {amount} test USDC (swap XLM on testnet DEX)", { amount: (Math.ceil(short * 100) / 100).toLocaleString("en-US") })}
+          {t("Get {amount} test USDC (swap XLM on testnet DEX)", { amount: formatNumber(Math.ceil(short * 100) / 100) })}
         </Button>
       )}
       {action}
@@ -501,9 +501,9 @@ export function MilestoneEscrow({
           <p className="num text-xs text-muted">
             {t("{a}% to seller ({x} USDC) · {b}% back to buyer ({y} USDC)", {
               a: toSeller,
-              x: ((m.amount * toSeller) / 100).toFixed(2),
+              x: formatNumber((m.amount * toSeller) / 100, 2, 2),
               b: 100 - toSeller,
-              y: ((m.amount * (100 - toSeller)) / 100).toFixed(2),
+              y: formatNumber((m.amount * (100 - toSeller)) / 100, 2, 2),
             })}
           </p>
           <Button
