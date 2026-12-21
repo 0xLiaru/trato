@@ -42,27 +42,28 @@ export function useEscrowConfigured(): boolean | null {
 }
 
 export function useEscrow(contractId: string | undefined, version: number) {
-  const [state, setState] = useState<{ id?: string; escrow?: EscrowInfo | null; error?: string }>({});
+  const [state, setState] = useState<{ id?: string; version?: number; escrow?: EscrowInfo | null; error?: string }>({});
   useEffect(() => {
     if (!contractId) return;
     let alive = true;
     getEscrow(contractId)
-      .then((escrow) => alive && setState({ id: contractId, escrow }))
-      .catch((e) => alive && setState({ id: contractId, error: e instanceof Error ? e.message : String(e) }));
+      .then((escrow) => alive && setState({ id: contractId, version, escrow }))
+      .catch((e) => alive && setState({ id: contractId, version, error: e instanceof Error ? e.message : String(e) }));
     return () => {
       alive = false;
     };
   }, [contractId, version]);
   const current = state.id === contractId ? state : {};
-  return { escrow: current.escrow, error: current.error, loading: !!contractId && !("escrow" in current) && !current.error };
+  // `version` is the reload this data belongs to; an older one means it may be out of date.
+  return { escrow: current.escrow, error: current.error, version: current.version, loading: !!contractId && !("escrow" in current) && !current.error };
 }
 
-export function useUsdc(address: string | null, version: number): UsdcStatus | null {
-  const [state, setState] = useState<{ address?: string; status?: UsdcStatus }>({});
+export function useUsdc(address: string | null, version: number): (UsdcStatus & { version: number }) | null {
+  const [state, setState] = useState<{ address?: string; status?: UsdcStatus & { version: number } }>({});
   useEffect(() => {
     if (!address) return;
     let alive = true;
-    usdcStatus(address).then((status) => alive && setState({ address, status }));
+    usdcStatus(address).then((status) => alive && setState({ address, status: { ...status, version } }));
     return () => {
       alive = false;
     };
