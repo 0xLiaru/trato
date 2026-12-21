@@ -66,7 +66,8 @@ Supported invoice currencies: ARS, CLP, COP, BRL, PEN, MXN, TRY.
 
 | Contract | Address |
 |---|---|
-| `trato` | [`CDJYYJGBNOCWCYVH4LI4CXNJURLI7GMKNMYDRNKCQVL7Y2SZ7PWGE3FP`](https://stellar.expert/explorer/testnet/contract/CDJYYJGBNOCWCYVH4LI4CXNJURLI7GMKNMYDRNKCQVL7Y2SZ7PWGE3FP) |
+| `trato` | [`CCLU425XKTMWJM46MP65KO5YM6GULQ52HFVISS35FEHNSGZPENPSMZSD`](https://stellar.expert/explorer/testnet/contract/CCLU425XKTMWJM46MP65KO5YM6GULQ52HFVISS35FEHNSGZPENPSMZSD) |
+| `trato` v1 (deals 1–11) | [`CDJYYJGBNOCWCYVH4LI4CXNJURLI7GMKNMYDRNKCQVL7Y2SZ7PWGE3FP`](https://stellar.expert/explorer/testnet/contract/CDJYYJGBNOCWCYVH4LI4CXNJURLI7GMKNMYDRNKCQVL7Y2SZ7PWGE3FP) |
 | `fx-proxy` | [`CA5IHH725PEPIGQJPAHIXBLXW5ANHHMRVCQ2IHUHFGTCBRGVIQUJGYF6`](https://stellar.expert/explorer/testnet/contract/CA5IHH725PEPIGQJPAHIXBLXW5ANHHMRVCQ2IHUHFGTCBRGVIQUJGYF6) |
 | Reflector FX (testnet) | `CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W` |
 | Reflector FX (mainnet, relayed) | `CBKGPWGKSKZF52CFHMTRR23TBWTPMRDIYZ4O2P5VS65BMHYH4DXMCJZC` |
@@ -101,7 +102,8 @@ npm run dev                # web app on http://localhost:3000 (see app/README.md
 
 ## Status
 
-- [x] Soroban deal contract with on-chain FX rate lock (16 tests)
+- [x] Soroban deal contract with on-chain FX rate lock (24 tests)
+- [x] **Escrow verified by the contract.** `link_escrow` accepts an address only if it runs Trustless Work's escrow code (Wasm hash), its parties, USDC asset and milestone amounts match the deal, its fee account and fee are Trato's, and it backs no other deal. `complete_deal` reads the escrow and refuses until every milestone is released or resolved. Deals 1–11 live in the first contract, which did not check this.
 - [x] FX proxy oracle + mainnet relayer for TRY, CLP, COP, PEN (6 tests)
 - [x] Testnet deployment
 - [x] Trustless Work escrow integration (deploy, fund, deliver, approve, release, dispute, resolve)
@@ -117,7 +119,7 @@ npm run dev                # web app on http://localhost:3000 (see app/README.md
 
 Trato runs on testnet only. These points are open:
 
-- **Escrow verification (blocks mainnet).** `link_escrow` accepts any address from either party, and `complete_deal` does not read the escrow's state. The app compares the escrow with the deal and shows the result, but a direct contract call skips that check. Before mainnet the contract must confirm that the address is a genuine Trustless Work escrow, that its parties, USDC asset and milestone amounts match the deal, and that every milestone was released or resolved before a deal completes.
+- **Contract audit.** The contract verifies every linked escrow itself, but no outside party has audited it. Mainnet deals will be capped until one has.
 - **Currency risk after payment.** The rate lock fixes the USDC amount, not its value in local currency. The seller carries that risk until cashing out; an anchor off-ramp (SEP-24) closes the gap.
 - **Türkiye regulation.** A central bank regulation in force since 30 April 2021 bars using crypto assets in payments, and export proceeds must be brought into the country. A Turkish exporter paid in USDC may conflict with both. First pilots run between Latin American countries, with each country's rules checked first; Türkiye opens only after a lawyer's review, possibly through a licensed intermediary or anchor.
 

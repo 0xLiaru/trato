@@ -8,9 +8,17 @@ export const NETWORK = {
 } as const;
 
 export const CONTRACTS = {
-  trato: "CDJYYJGBNOCWCYVH4LI4CXNJURLI7GMKNMYDRNKCQVL7Y2SZ7PWGE3FP",
+  trato: "CCLU425XKTMWJM46MP65KO5YM6GULQ52HFVISS35FEHNSGZPENPSMZSD",
+  /** First Trato contract: deals 1-11, before the contract verified escrows itself. */
+  tratoV1: "CDJYYJGBNOCWCYVH4LI4CXNJURLI7GMKNMYDRNKCQVL7Y2SZ7PWGE3FP",
   fxProxy: "CA5IHH725PEPIGQJPAHIXBLXW5ANHHMRVCQ2IHUHFGTCBRGVIQUJGYF6",
 } as const;
+
+/** Deals before this id live in the first contract; ids continue in the current one. */
+export const FIRST_DEAL_ID = 12n;
+
+/** The Trato contract that holds a deal. */
+export const contractForDeal = (id: bigint): string => (id < FIRST_DEAL_ID ? CONTRACTS.tratoV1 : CONTRACTS.trato);
 
 /** Circle's testnet USDC (the asset Trustless Work escrows hold on testnet). */
 export const USDC = {

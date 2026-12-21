@@ -70,6 +70,14 @@ export const ES: Record<string, string> = {
   "Milestone not found.": "Hito no encontrado.",
   "Only the seller or the buyer of this deal can do this.": "Solo el vendedor o el comprador de este acuerdo puede hacer esto.",
   "The amount is too large.": "El monto es demasiado grande.",
+  "This address is not a Trustless Work escrow.": "Esta dirección no es un escrow de Trustless Work.",
+  "The escrow's buyer, seller or arbiter differ from this deal.": "El comprador, vendedor o árbitro del escrow no coincide con este acuerdo.",
+  "The escrow does not hold USDC.": "El escrow no es en USDC.",
+  "The escrow's milestone amounts differ from the locked terms.": "Los montos de los hitos del escrow no coinciden con los términos fijados.",
+  "The escrow's platform fee or fee account is not Trato's.": "La comisión de plataforma del escrow o su cuenta no es la de Trato.",
+  "This escrow is already used by another deal or already paid out.": "Este escrow ya se usa en otro acuerdo o ya fue pagado.",
+  "The deal can be closed only after every milestone is released or resolved in the escrow.":
+    "El acuerdo solo se puede cerrar cuando todos los hitos estén liberados o resueltos en el escrow.",
   "The signature request was declined in the wallet.": "La solicitud de firma fue rechazada en la billetera.",
   "The account does not have enough XLM to pay the network fee.": "La cuenta no tiene suficiente XLM para pagar la comisión de red.",
   "This account does not exist on testnet yet. Fund it with Friendbot first.":
