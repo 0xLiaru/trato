@@ -17,7 +17,7 @@ South America has no common currency. A Chilean exporter selling to Peru or Braz
 ## How Trato works
 
 1. **Invoice in local currency.** The seller creates a deal in their own currency (for example 5,000,000 CLP).
-2. **Rate locked on-chain.** A Soroban contract reads the FX rate from the [Reflector](https://reflector.network) oracle and locks the USDC amount, so neither side carries currency risk.
+2. **Rate locked on-chain.** A Soroban contract reads the FX rate from the [Reflector](https://reflector.network) oracle and locks the USDC amount. The seller is paid in USDC and carries the USDC-to-local currency risk until cashing out.
 3. **Milestone escrow.** The buyer funds the deal in USDC. Funds are held in a [Trustless Work](https://www.trustlesswork.com) escrow and released per milestone (for example 30% on shipment, 70% on delivery), with an arbiter for disputes.
 4. **No seed phrases.** Users sign in with a passkey (Face ID, Touch ID or Windows Hello). The Stellar key is derived from the passkey with WebAuthn PRF, so there is no extension and nothing to write down.
 5. **Proof of delivery.** Shipping documents are hashed in the browser and the SHA-256 is stamped on the deal, so anyone can later verify a file.
@@ -112,6 +112,14 @@ npm run dev                # web app on http://localhost:3000 (see app/README.md
 - [x] English and Spanish UI
 - [x] Live demo on Vercel: https://trato-alpha.vercel.app
 - [x] Demo video: https://youtu.be/8MebDxlfi1Q
+
+## Before mainnet
+
+Trato runs on testnet only. These points are open:
+
+- **Escrow verification (blocks mainnet).** `link_escrow` accepts any address from either party, and `complete_deal` does not read the escrow's state. The app compares the escrow with the deal and shows the result, but a direct contract call skips that check. Before mainnet the contract must confirm that the address is a genuine Trustless Work escrow, that its parties, USDC asset and milestone amounts match the deal, and that every milestone was released or resolved before a deal completes.
+- **Currency risk after payment.** The rate lock fixes the USDC amount, not its value in local currency. The seller carries that risk until cashing out; an anchor off-ramp (SEP-24) closes the gap.
+- **Türkiye regulation.** A central bank regulation in force since 30 April 2021 bars using crypto assets in payments, and export proceeds must be brought into the country. A Turkish exporter paid in USDC may conflict with both. First pilots run between Latin American countries, with each country's rules checked first; Türkiye opens only after a lawyer's review, possibly through a licensed intermediary or anchor.
 
 ## License
 

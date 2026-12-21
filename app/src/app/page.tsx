@@ -17,7 +17,7 @@ const STEPS = [
   {
     n: "02",
     title: "Rate locked on-chain",
-    body: "The Trato contract reads the FX rate from the Reflector oracle and locks the USDC amount. Neither side carries currency risk while goods are in transit.",
+    body: "The Trato contract reads the FX rate from the Reflector oracle and locks the USDC amount. That amount stays fixed while goods are in transit; the seller carries USDC-to-local currency risk until cashing out.",
     tag: "quote · accept_deal",
   },
   {
@@ -37,7 +37,7 @@ const STEPS = [
 const COMPARISON: { row: string; wire: string; lc: string; trato: string }[] = [
   { row: "Time to settle", wire: "1–5 business days", lc: "5–10 business days", trato: "Seconds per milestone" },
   { row: "Typical cost", wire: "$25–50 fee + 2–4% FX spread", lc: "0.75–2% of deal value", trato: "0.8% all-in (0.5% Trato + 0.3% escrow), network fee under a cent" },
-  { row: "Currency risk", wire: "Carried by one side until paid", lc: "Carried by one side until paid", trato: "Rate locked when the buyer accepts" },
+  { row: "Currency risk", wire: "Carried by one side until paid", lc: "Carried by one side until paid", trato: "USDC amount locked at acceptance; seller carries USDC-to-local risk until cash-out" },
   { row: "Payment protection", wire: "None after sending", lc: "Bank checks documents", trato: "Escrow released per milestone, arbiter for disputes" },
   { row: "Proof of delivery", wire: "Emails and PDFs", lc: "Paper documents", trato: "SHA-256 stamps on-chain, verifiable by anyone" },
 ];

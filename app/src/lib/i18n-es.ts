@@ -118,8 +118,8 @@ export const ES: Record<string, string> = {
   "The seller creates a deal in pesos, reais, soles or lira, and splits it into milestones such as shipment and delivery.":
     "El vendedor crea un acuerdo en pesos, reales, soles o liras, y lo divide en hitos como envío y entrega.",
   "Rate locked on-chain": "Tasa fijada on-chain",
-  "The Trato contract reads the FX rate from the Reflector oracle and locks the USDC amount. Neither side carries currency risk while goods are in transit.":
-    "El contrato de Trato lee el tipo de cambio del oráculo Reflector y fija el monto en USDC. Ninguna parte asume riesgo cambiario mientras la mercancía viaja.",
+  "The Trato contract reads the FX rate from the Reflector oracle and locks the USDC amount. That amount stays fixed while goods are in transit; the seller carries USDC-to-local currency risk until cashing out.":
+    "El contrato de Trato lee el tipo de cambio del oráculo Reflector y fija el monto en USDC. Ese monto no cambia mientras la mercancía viaja; el vendedor asume el riesgo entre USDC y su moneda local hasta convertirlo.",
   "Paid per milestone": "Pago por hito",
   "The buyer funds a Trustless Work escrow in USDC. Each milestone is released when it is approved, with an arbiter for disputes.":
     "El comprador fondea un escrow de Trustless Work en USDC. Cada hito se libera al aprobarse, con un árbitro para disputas.",
@@ -150,7 +150,8 @@ export const ES: Record<string, string> = {
     "0,8% en total (0,5% Trato + 0,3% escrow), comisión de red menor a un centavo",
   "Currency risk": "Riesgo cambiario",
   "Carried by one side until paid": "Lo asume una parte hasta el pago",
-  "Rate locked when the buyer accepts": "Tasa fijada cuando el comprador acepta",
+  "USDC amount locked at acceptance; seller carries USDC-to-local risk until cash-out":
+    "Monto en USDC fijado al aceptar; el vendedor asume el riesgo entre USDC y su moneda local hasta convertirlo",
   "Payment protection": "Protección del pago",
   "None after sending": "Ninguna después de enviar",
   "Bank checks documents": "El banco revisa documentos",
