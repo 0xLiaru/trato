@@ -39,6 +39,7 @@ export function DealView({ idParam }: { idParam: string }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [lastTx, setLastTx] = useState<{ label: string; hash?: string } | null>(null);
   const [version, setVersion] = useState(0);
+  const [dealVersion, setDealVersion] = useState(0);
   const [now, setNow] = useState(() => Date.now() / 1000);
 
   // (Re)load the deal whenever the id changes or an action bumps `version`.
@@ -50,6 +51,7 @@ export function DealView({ idParam }: { idParam: string }) {
         if (!alive) return;
         setDeal(d);
         setLoadError(null);
+        setDealVersion(version);
       })
       .catch((e) => alive && setLoadError(describeError(e)));
     return () => {
@@ -67,7 +69,7 @@ export function DealView({ idParam }: { idParam: string }) {
 
   // Escrow + USDC state (hooks must run before the early returns below).
   const configured = useEscrowConfigured();
-  const { escrow, error: escrowError, loading: escrowLoading } = useEscrow(deal?.escrow ?? undefined, version);
+  const { escrow, error: escrowError, loading: escrowLoading, version: escrowVersion } = useEscrow(deal?.escrow ?? undefined, version);
   const usdc = useUsdc(wallet.address, version);
   const t = useT();
   const lang = useLang();
@@ -84,6 +86,13 @@ export function DealView({ idParam }: { idParam: string }) {
   const info = currencyInfo(deal.currency);
 
   const sign = wallet.signTransaction;
+
+  // After an action the page still shows the old state until it reloads. Keep every action
+  // disabled until then, so a second click cannot repeat a payment or a signature.
+  const reloading =
+    version > 0 &&
+    (dealVersion !== version || (!!deal.escrow && escrowVersion !== version) || (!!me && usdc?.version !== version));
+  const locked = busy !== null || reloading;
 
   /** Runs an escrow/USDC action (may sign several transactions), then reloads everything. */
   const run: RunAction = async (label, fn) => {
@@ -143,7 +152,7 @@ export function DealView({ idParam }: { idParam: string }) {
       )}
       {actionError && <Notice tone="bad">{t(actionError)}</Notice>}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      <fieldset disabled={locked} className="grid min-w-0 gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
           {/* Amounts */}
           <Card>
@@ -283,7 +292,7 @@ export function DealView({ idParam }: { idParam: string }) {
             onCancel={() => act("Cancel", (c) => c.cancel_deal({ deal_id: deal.id, caller: me! }))}
           />
         </aside>
-      </div>
+      </fieldset>
     </Shell>
   );
 }
