@@ -23,7 +23,7 @@ South America has no common currency. A Chilean exporter selling to Brazil, or a
 Trato replaces that with one shared deal on Stellar:
 
 1. **Invoice in local currency.** The seller creates a deal in pesos, reais, soles or lira (7 currencies: ARS, BRL, CLP, COP, MXN, PEN, TRY) and splits it into milestones such as 30% on shipment and 70% on delivery.
-2. **Rate locked on-chain.** The contract reads the FX rate from the Reflector oracle, rejects prices older than 30 minutes and fixes the USDC amount. When the buyer accepts, neither side carries currency risk any more.
+2. **Rate locked on-chain.** The contract reads the FX rate from the Reflector oracle, rejects prices older than 30 minutes and fixes the USDC amount. Once the buyer accepts, that amount no longer moves; the seller carries the USDC-to-local currency risk until cashing out.
 3. **Milestone escrow.** The buyer funds a Trustless Work escrow in USDC. Each milestone is paid to the seller when the buyer approves it; if they disagree, an arbiter splits that milestone.
 4. **Proof of delivery.** Shipping documents (bill of lading, air waybill) are hashed in the browser and the SHA-256 is stamped on the deal. Anyone can later drop the file on the deal page and check that it is the exact document that was stamped.
 5. **No crypto setup.** Users sign in with a passkey (Face ID, Touch ID, Windows Hello). No extension, no seed phrase; Freighter also works.
@@ -51,8 +51,15 @@ Testnet contracts:
 - Reflector FX (testnet): `CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W`
 - Deal #2 escrow: `CBESJPGRVBCJBGXSGSLXYMD7YVEC37ZOJM2K45MI7TMFBF2ICZLBJRJL`
 
+## Before mainnet
+
+- **Escrow verification (blocks mainnet).** `link_escrow` accepts any address from either party, and `complete_deal` does not read the escrow's state. The app compares the escrow with the deal and shows the result, but a direct contract call skips that check. Before mainnet the contract must confirm that the address is a genuine Trustless Work escrow, that its parties, USDC asset and milestone amounts match the deal, and that every milestone was released or resolved before a deal completes.
+- **Currency risk after payment.** The rate lock fixes the USDC amount, not its value in local currency. The seller carries that risk until cashing out; an anchor off-ramp (SEP-24) closes the gap.
+- **Türkiye regulation.** A central bank regulation in force since 30 April 2021 bars using crypto assets in payments, and export proceeds must be brought into the country. A Turkish exporter paid in USDC may conflict with both. First pilots run between Latin American countries, with each country's rules checked first; Türkiye opens only after a lawyer's review, possibly through a licensed intermediary or anchor.
+
 ## What's next
 
+- Escrow verification inside the contract, before any mainnet deal.
 - Mainnet: point the deal contract straight at Reflector mainnet and drop the proxy.
 - Arbitration: a panel or multisig arbiter instead of a single account, with the decision's reasoning stored on-chain.
 - Anchors (SEP-24) so the seller can cash out USDC to local currency in the same app.
