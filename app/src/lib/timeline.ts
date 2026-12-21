@@ -3,7 +3,7 @@
 // entries fall back to what the deal record itself stores.
 
 import { nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
-import { CONTRACTS, NETWORK } from "./config";
+import { contractForDeal, NETWORK } from "./config";
 import { formatInvoice, formatPerUsd, formatUsdc, toHex } from "./format";
 import type { Deal } from "./trato";
 
@@ -173,7 +173,7 @@ function escrowEvents(events: rpc.Api.EventResponse[], deal: Deal): TimelineEven
 export async function loadTimeline(deal: Deal): Promise<TimelineEvent[]> {
   const dealTopic = nativeToScVal(deal.id, { type: "u64" }).toXDR("base64");
   const [tratoRaw, escrowRaw] = await Promise.all([
-    fetchAll({ type: "contract", contractIds: [CONTRACTS.trato], topics: [["*", dealTopic]] }, Number(deal.created_at)),
+    fetchAll({ type: "contract", contractIds: [contractForDeal(deal.id)], topics: [["*", dealTopic]] }, Number(deal.created_at)),
     deal.escrow
       ? fetchAll({ type: "contract", contractIds: [deal.escrow] }, Number(deal.created_at))
       : Promise.resolve([]),

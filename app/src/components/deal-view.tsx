@@ -109,7 +109,7 @@ export function DealView({ idParam }: { idParam: string }) {
     setBusy(label);
     setActionError(null);
     try {
-      const { hash } = await submit(await build(writeClient(me, wallet.signTransaction)));
+      const { hash } = await submit(await build(writeClient(me, wallet.signTransaction, deal!.id)));
       setLastTx({ label, hash });
       load();
     } catch (e) {
@@ -252,7 +252,7 @@ export function DealView({ idParam }: { idParam: string }) {
                   run={run}
                   version={version}
                   linkEscrow={async (escrowId) =>
-                    submit(await writeClient(me!, sign).link_escrow({ deal_id: deal.id, caller: me!, escrow: escrowId }))
+                    submit(await writeClient(me!, sign, deal.id).link_escrow({ deal_id: deal.id, caller: me!, escrow: escrowId }))
                   }
                 />
                 {(role === "seller" || role === "buyer") && (

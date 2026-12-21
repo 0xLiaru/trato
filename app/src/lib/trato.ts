@@ -1,31 +1,35 @@
 import { Client, type Deal, type MilestoneInput, type Quote } from "@/contracts/trato";
 import type { AssembledTransaction, SignTransaction } from "@stellar/stellar-sdk/contract";
-import { CONTRACTS, NETWORK } from "./config";
+import { CONTRACTS, NETWORK, contractForDeal } from "./config";
 
 export type { Deal, Quote, MilestoneInput };
 export type DealStatusTag = Deal["status"]["tag"];
 
 const baseOptions = {
-  contractId: CONTRACTS.trato,
   networkPassphrase: NETWORK.passphrase,
   rpcUrl: NETWORK.rpcUrl,
 };
 
-let reader: Client | null = null;
+const readers = new Map<string, Client>();
 
 /** Read-only client: calls are simulated, nothing is signed or sent. */
-export function readClient(): Client {
-  reader ??= new Client(baseOptions);
+export function readClient(contractId: string = CONTRACTS.trato): Client {
+  let reader = readers.get(contractId);
+  if (!reader) {
+    reader = new Client({ ...baseOptions, contractId });
+    readers.set(contractId, reader);
+  }
   return reader;
 }
 
-/** Client that signs with the connected wallet. */
-export function writeClient(publicKey: string, signTransaction: SignTransaction): Client {
-  return new Client({ ...baseOptions, publicKey, signTransaction });
+/** Client that signs with the connected wallet. Pass the deal id to act on an existing deal. */
+export function writeClient(publicKey: string, signTransaction: SignTransaction, dealId?: bigint): Client {
+  const contractId = dealId === undefined ? CONTRACTS.trato : contractForDeal(dealId);
+  return new Client({ ...baseOptions, contractId, publicKey, signTransaction });
 }
 
 export async function getDeal(id: bigint): Promise<Deal> {
-  const tx = await readClient().get_deal({ deal_id: id });
+  const tx = await readClient(contractForDeal(id)).get_deal({ deal_id: id });
   return tx.result;
 }
 
@@ -78,6 +82,13 @@ const ERROR_TEXT: Record<number, string> = {
   12: "Milestone not found.",
   13: "Only the seller or the buyer of this deal can do this.",
   14: "The amount is too large.",
+  15: "This address is not a Trustless Work escrow.",
+  16: "The escrow's buyer, seller or arbiter differ from this deal.",
+  17: "The escrow does not hold USDC.",
+  18: "The escrow's milestone amounts differ from the locked terms.",
+  19: "The escrow's platform fee or fee account is not Trato's.",
+  20: "This escrow is already used by another deal or already paid out.",
+  21: "The deal can be closed only after every milestone is released or resolved in the escrow.",
 };
 
 /** Turns contract, wallet and RPC errors into a sentence a user can act on. */

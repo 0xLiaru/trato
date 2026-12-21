@@ -8,21 +8,24 @@
 //! 2. The buyer accepts the terms before the quote expires. If it expired, the seller
 //!    can re-quote at the current rate.
 //! 3. A Trustless Work multi-release escrow holding the USDC is linked to the deal.
-//!    Funds move in the escrow; this contract keeps the agreed terms, the locked rate
-//!    and tamper-proof evidence (document hashes) for each milestone.
-//! 4. The buyer closes the deal once every milestone is settled.
+//!    The contract checks that it is a genuine escrow whose parties, asset, amounts and
+//!    fee match the deal. Funds move in the escrow; this contract keeps the agreed terms,
+//!    the locked rate and tamper-proof evidence (document hashes) for each milestone.
+//! 4. The buyer closes the deal once the escrow shows every milestone released or resolved.
 //!
 //! Amounts: invoice amounts use 2 decimals (minor units, e.g. cents/centavos);
 //! USDC amounts use 7 decimals, as Stellar assets do. USDC is treated as 1:1 with USD.
 
 #![no_std]
 
+mod escrow;
 mod oracle;
 
+use escrow::{Escrow, EscrowClient};
 use oracle::{Asset, ReflectorClient};
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, Address,
-    BytesN, Env, String, Symbol, Vec,
+    BytesN, Env, Executable, String, Symbol, Vec,
 };
 
 /// Decimals of invoice amounts (minor units).
@@ -59,6 +62,20 @@ pub enum Error {
     MilestoneNotFound = 12,
     NotAParty = 13,
     Overflow = 14,
+    /// The address does not run the accepted Trustless Work escrow code.
+    EscrowNotGenuine = 15,
+    /// The escrow's buyer, seller or arbiter differ from the deal's.
+    EscrowPartiesMismatch = 16,
+    /// The escrow does not hold USDC.
+    EscrowAssetMismatch = 17,
+    /// The escrow's milestones or amounts differ from the locked terms.
+    EscrowAmountsMismatch = 18,
+    /// The escrow's platform account is not Trato's, or its fee is above the maximum.
+    EscrowFeeMismatch = 19,
+    /// The escrow is already linked to a deal, or already paid out.
+    EscrowAlreadyUsed = 20,
+    /// Some milestone is neither released nor resolved in the escrow.
+    EscrowNotSettled = 21,
 }
 
 #[contracttype]
@@ -138,6 +155,20 @@ pub struct Deal {
     pub updated_at: u64,
 }
 
+/// What an escrow must look like to be linked to a deal.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EscrowConfig {
+    /// Hash of the Trustless Work multi-release escrow Wasm.
+    pub wasm_hash: BytesN<32>,
+    /// Stellar Asset Contract of USDC.
+    pub usdc: Address,
+    /// Trato's account: it collects the platform fee and, in Trustless Work, is the only
+    /// one that can edit an escrow, so a deal party must never hold this role.
+    pub platform: Address,
+    pub max_platform_fee_bps: u32,
+}
+
 #[contracttype]
 #[derive(Clone)]
 enum DataKey {
@@ -147,6 +178,9 @@ enum DataKey {
     NextDealId,
     Currency(Symbol),
     Deal(u64),
+    EscrowConfig,
+    /// Deal id an escrow is linked to.
+    EscrowDeal(Address),
 }
 
 // ---------------------------------------------------------------- events
@@ -222,18 +256,26 @@ pub struct Trato;
 impl Trato {
     /// `oracle`: Reflector FX oracle (base USD). `max_price_age`: seconds after which
     /// an oracle price is considered stale. `currencies`: invoice currencies enabled at deploy.
+    /// `escrow`: what a linked escrow must look like. `first_deal_id`: 1, or the next free id
+    /// when this contract takes over from an earlier one, so deal ids stay unique.
     pub fn __constructor(
         env: Env,
         admin: Address,
         oracle: Address,
         max_price_age: u64,
         currencies: Vec<Symbol>,
+        escrow: EscrowConfig,
+        first_deal_id: u64,
     ) {
+        if first_deal_id == 0 {
+            panic_with_error!(&env, Error::InvalidAmount);
+        }
         let s = env.storage().instance();
         s.set(&DataKey::Admin, &admin);
         s.set(&DataKey::Oracle, &oracle);
         s.set(&DataKey::MaxPriceAge, &max_price_age);
-        s.set(&DataKey::NextDealId, &1u64);
+        s.set(&DataKey::NextDealId, &first_deal_id);
+        s.set(&DataKey::EscrowConfig, &escrow);
         for c in currencies.iter() {
             env.storage().persistent().set(&DataKey::Currency(c), &true);
         }
@@ -254,7 +296,18 @@ impl Trato {
     pub fn set_oracle(env: Env, oracle: Address, max_price_age: u64) {
         Self::admin(&env).require_auth();
         env.storage().instance().set(&DataKey::Oracle, &oracle);
-        env.storage().instance().set(&DataKey::MaxPriceAge, &max_price_age);
+        env.storage()
+            .instance()
+            .set(&DataKey::MaxPriceAge, &max_price_age);
+    }
+
+    /// Updates the accepted escrow code or terms, e.g. when Trustless Work ships a new
+    /// version. Escrows that are already linked keep working.
+    pub fn set_escrow_config(env: Env, config: EscrowConfig) {
+        Self::admin(&env).require_auth();
+        env.storage()
+            .instance()
+            .set(&DataKey::EscrowConfig, &config);
     }
 
     pub fn set_admin(env: Env, new_admin: Address) {
@@ -272,6 +325,10 @@ impl Trato {
         env.storage().instance().get(&DataKey::Oracle).unwrap()
     }
 
+    pub fn escrow_config(env: Env) -> EscrowConfig {
+        Self::load_escrow_config(&env)
+    }
+
     /// Price an invoice at the current oracle rate without creating a deal.
     pub fn quote(env: Env, currency: Symbol, invoice_amount: i128) -> Quote {
         Self::fetch_quote(&env, &currency, invoice_amount)
@@ -281,7 +338,7 @@ impl Trato {
         Self::load(&env, deal_id)
     }
 
-    /// Number of deals created so far (ids run from 1 to deal_count).
+    /// Id of the latest deal (ids run from `first_deal_id` to deal_count).
     pub fn deal_count(env: Env) -> u64 {
         let next: u64 = env.storage().instance().get(&DataKey::NextDealId).unwrap();
         next - 1
@@ -316,7 +373,9 @@ impl Trato {
         let now = env.ledger().timestamp();
 
         let id: u64 = env.storage().instance().get(&DataKey::NextDealId).unwrap();
-        env.storage().instance().set(&DataKey::NextDealId, &(id + 1));
+        env.storage()
+            .instance()
+            .set(&DataKey::NextDealId, &(id + 1));
 
         let mut terms = Vec::new(&env);
         for m in milestones.iter() {
@@ -405,10 +464,18 @@ impl Trato {
     }
 
     /// Links the Trustless Work escrow that holds the deal's USDC. Either party may link it.
+    /// Refused unless the address runs the accepted escrow code and its parties, asset,
+    /// milestone amounts and fee match the deal.
     pub fn link_escrow(env: Env, deal_id: u64, caller: Address, escrow: Address) -> Deal {
         let mut deal = Self::load(&env, deal_id);
         Self::require_party(&env, &deal, &caller);
         Self::expect_status(&env, &deal, DealStatus::Accepted);
+        Self::verify_new_escrow(&env, &deal, &escrow);
+        let key = DataKey::EscrowDeal(escrow.clone());
+        env.storage().persistent().set(&key, &deal_id);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, DEAL_TTL_THRESHOLD, DEAL_TTL_EXTEND);
         deal.escrow = Some(escrow.clone());
         deal.status = DealStatus::Active;
         Self::save(&env, &deal);
@@ -439,11 +506,22 @@ impl Trato {
         deal
     }
 
-    /// Buyer closes the deal once all milestones are settled in the escrow.
+    /// Buyer closes the deal. Refused until the escrow shows every milestone released or
+    /// resolved, with the amounts still equal to the locked terms.
     pub fn complete_deal(env: Env, deal_id: u64) -> Deal {
         let mut deal = Self::load(&env, deal_id);
         deal.buyer.require_auth();
         Self::expect_status(&env, &deal, DealStatus::Active);
+        let address = deal.escrow.clone().unwrap();
+        let escrow = EscrowClient::new(&env, &address).get_escrow();
+        Self::verify_escrow_terms(&env, &deal, &escrow);
+        if !escrow
+            .milestones
+            .iter()
+            .all(|m| m.flags.released || m.flags.resolved)
+        {
+            panic_with_error!(&env, Error::EscrowNotSettled);
+        }
         deal.status = DealStatus::Completed;
         Self::save(&env, &deal);
         DealCompleted { deal_id }.publish(&env);
@@ -473,6 +551,69 @@ impl Trato {
 impl Trato {
     fn admin(env: &Env) -> Address {
         env.storage().instance().get(&DataKey::Admin).unwrap()
+    }
+
+    fn load_escrow_config(env: &Env) -> EscrowConfig {
+        env.storage()
+            .instance()
+            .get(&DataKey::EscrowConfig)
+            .unwrap()
+    }
+
+    /// Checks an escrow before it is linked. The code hash comes first: the answers of
+    /// `get_escrow` can only be trusted from known code.
+    fn verify_new_escrow(env: &Env, deal: &Deal, address: &Address) {
+        let config = Self::load_escrow_config(env);
+        if address.executable() != Some(Executable::Wasm(config.wasm_hash)) {
+            panic_with_error!(env, Error::EscrowNotGenuine);
+        }
+        if env
+            .storage()
+            .persistent()
+            .has(&DataKey::EscrowDeal(address.clone()))
+        {
+            panic_with_error!(env, Error::EscrowAlreadyUsed);
+        }
+        let escrow = EscrowClient::new(env, address).get_escrow();
+        Self::verify_escrow_terms(env, deal, &escrow);
+        if escrow.roles.platform != config.platform
+            || escrow.platform_fee > config.max_platform_fee_bps
+        {
+            panic_with_error!(env, Error::EscrowFeeMismatch);
+        }
+        if escrow
+            .milestones
+            .iter()
+            .any(|m| m.flags.released || m.flags.resolved)
+        {
+            panic_with_error!(env, Error::EscrowAlreadyUsed);
+        }
+    }
+
+    /// Checks that the escrow pays the deal's seller the locked USDC amounts, on the
+    /// buyer's approval, with the deal's arbiter for disputes.
+    fn verify_escrow_terms(env: &Env, deal: &Deal, escrow: &Escrow) {
+        let r = &escrow.roles;
+        if r.approver != deal.buyer
+            || r.release_signer != deal.buyer
+            || r.service_provider != deal.seller
+            || r.dispute_resolver != deal.arbiter
+            || escrow.milestones.iter().any(|m| m.receiver != deal.seller)
+        {
+            panic_with_error!(env, Error::EscrowPartiesMismatch);
+        }
+        if escrow.trustline.address != Self::load_escrow_config(env).usdc {
+            panic_with_error!(env, Error::EscrowAssetMismatch);
+        }
+        if escrow.milestones.len() != deal.milestones.len()
+            || escrow
+                .milestones
+                .iter()
+                .zip(deal.milestones.iter())
+                .any(|(e, d)| e.amount != d.usdc_amount)
+        {
+            panic_with_error!(env, Error::EscrowAmountsMismatch);
+        }
     }
 
     fn load(env: &Env, deal_id: u64) -> Deal {

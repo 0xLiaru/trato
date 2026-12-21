@@ -2,6 +2,7 @@
 extern crate std;
 
 use super::*;
+use crate::escrow::{Escrow, EscrowMilestone, Flags, Roles, Trustline};
 use crate::oracle::{Asset, PriceData};
 use soroban_sdk::{
     contract, contractimpl, symbol_short,
@@ -34,6 +35,27 @@ impl MockOracle {
     }
 }
 
+// ---------------------------------------------------------------- mock Trustless Work escrow
+
+#[contract]
+pub struct MockEscrow;
+
+#[contractimpl]
+impl MockEscrow {
+    pub fn set_escrow(env: Env, escrow: Escrow) {
+        env.storage()
+            .instance()
+            .set(&symbol_short!("escrow"), &escrow);
+    }
+
+    pub fn get_escrow(env: Env) -> Escrow {
+        env.storage()
+            .instance()
+            .get(&symbol_short!("escrow"))
+            .unwrap()
+    }
+}
+
 // ---------------------------------------------------------------- fixtures
 
 const NOW: u64 = 1_796_742_600;
@@ -49,6 +71,7 @@ struct Setup<'a> {
     seller: Address,
     buyer: Address,
     arbiter: Address,
+    config: EscrowConfig,
 }
 
 fn setup<'a>() -> Setup<'a> {
@@ -63,7 +86,23 @@ fn setup<'a>() -> Setup<'a> {
 
     let admin = Address::generate(&env);
     let currencies = vec![&env, symbol_short!("BRL"), symbol_short!("ARS")];
-    let id = env.register(Trato, (admin.clone(), oracle_id, 900u64, currencies));
+    let config = EscrowConfig {
+        wasm_hash: BytesN::from_array(&env, &[0u8; 32]),
+        usdc: Address::generate(&env),
+        platform: Address::generate(&env),
+        max_platform_fee_bps: 50,
+    };
+    let id = env.register(
+        Trato,
+        (
+            admin.clone(),
+            oracle_id,
+            900u64,
+            currencies,
+            config.clone(),
+            1u64,
+        ),
+    );
     let client = TratoClient::new(&env, &id);
 
     Setup {
@@ -74,7 +113,92 @@ fn setup<'a>() -> Setup<'a> {
         client,
         oracle,
         admin,
+        config,
     }
+}
+
+/// Escrow terms that mirror the deal, as the app deploys them.
+fn terms_for(s: &Setup, id: u64) -> Escrow {
+    let d = s.client.get_deal(&id);
+    let text = |t: &str| String::from_str(&s.env, t);
+    let mut milestones = Vec::new(&s.env);
+    for m in d.milestones.iter() {
+        milestones.push_back(EscrowMilestone {
+            amount: m.usdc_amount,
+            description: m.title,
+            evidence: text(""),
+            flags: Flags {
+                approved: false,
+                disputed: false,
+                released: false,
+                resolved: false,
+            },
+            receiver: d.seller.clone(),
+            status: text("pending"),
+        });
+    }
+    Escrow {
+        description: d.reference,
+        engagement_id: text("trato-deal"),
+        milestones,
+        platform_fee: 50,
+        receiver_memo: 0,
+        roles: Roles {
+            approver: d.buyer.clone(),
+            dispute_resolver: d.arbiter,
+            platform: s.config.platform.clone(),
+            release_signer: d.buyer,
+            service_provider: d.seller,
+        },
+        title: text("Trato deal"),
+        trustline: Trustline {
+            address: s.config.usdc.clone(),
+        },
+    }
+}
+
+/// Deploys an escrow and accepts its code (the test host gives every native contract
+/// its own Wasm hash).
+fn deploy_escrow<'a>(s: &Setup<'a>, terms: &Escrow) -> MockEscrowClient<'a> {
+    let client = MockEscrowClient::new(&s.env, &s.env.register(MockEscrow, ()));
+    client.set_escrow(terms);
+    s.client.set_escrow_config(&config_for(s, &client.address));
+    client
+}
+
+fn config_for(s: &Setup, escrow: &Address) -> EscrowConfig {
+    let wasm_hash = match escrow.executable() {
+        Some(Executable::Wasm(hash)) => hash,
+        other => panic!("unexpected executable {other:?}"),
+    };
+    EscrowConfig {
+        wasm_hash,
+        ..s.config.clone()
+    }
+}
+
+fn accepted_deal(s: &Setup) -> u64 {
+    let id = create(s, symbol_short!("BRL"), 10_000_001);
+    s.client.accept_deal(&id);
+    id
+}
+
+fn edit_milestone(terms: &mut Escrow, i: u32, edit: impl Fn(&mut EscrowMilestone)) {
+    let mut m = terms.milestones.get(i).unwrap();
+    edit(&mut m);
+    terms.milestones.set(i, m);
+}
+
+/// Linking an escrow whose terms were changed by `edit` fails with `expected`.
+fn assert_link_refused(expected: Error, edit: impl Fn(&Setup, &mut Escrow)) {
+    let s = setup();
+    let id = accepted_deal(&s);
+    let mut terms = terms_for(&s, id);
+    edit(&s, &mut terms);
+    let escrow = deploy_escrow(&s, &terms);
+    let e = err(s.client.try_link_escrow(&id, &s.buyer, &escrow.address));
+    assert_eq!(e, contract_err(expected));
+    assert_eq!(s.client.get_deal(&id).status, DealStatus::Accepted);
 }
 
 fn two_milestones(env: &Env) -> Vec<MilestoneInput> {
@@ -275,11 +399,12 @@ fn full_deal_lifecycle() {
     s.client.accept_deal(&id);
     assert_eq!(s.client.get_deal(&id).status, DealStatus::Accepted);
 
-    let escrow = Address::generate(&s.env);
-    s.client.link_escrow(&id, &s.buyer, &escrow);
+    let mut terms = terms_for(&s, id);
+    let escrow = deploy_escrow(&s, &terms);
+    s.client.link_escrow(&id, &s.buyer, &escrow.address);
     let d = s.client.get_deal(&id);
     assert_eq!(d.status, DealStatus::Active);
-    assert_eq!(d.escrow, Some(escrow));
+    assert_eq!(d.escrow, Some(escrow.address.clone()));
 
     let hash = BytesN::from_array(&s.env, &[7u8; 32]);
     s.client.submit_evidence(&id, &0, &hash);
@@ -287,6 +412,10 @@ fn full_deal_lifecycle() {
     assert_eq!(m0.evidence, Some(hash));
     assert_eq!(m0.evidence_at, NOW);
 
+    // one milestone released, the other split by the arbiter
+    edit_milestone(&mut terms, 0, |m| m.flags.released = true);
+    edit_milestone(&mut terms, 1, |m| m.flags.resolved = true);
+    escrow.set_escrow(&terms);
     s.client.complete_deal(&id);
     assert_eq!(s.client.get_deal(&id).status, DealStatus::Completed);
 }
@@ -324,11 +453,9 @@ fn status_guards() {
     // cannot link escrow or add evidence before acceptance
     let e = err(s.client.try_link_escrow(&id, &s.seller, &escrow));
     assert_eq!(e, contract_err(Error::InvalidStatus));
-    let e = err(s.client.try_submit_evidence(
-        &id,
-        &0,
-        &BytesN::from_array(&s.env, &[1u8; 32]),
-    ));
+    let e = err(s
+        .client
+        .try_submit_evidence(&id, &0, &BytesN::from_array(&s.env, &[1u8; 32])));
     assert_eq!(e, contract_err(Error::InvalidStatus));
 
     // outsiders cannot link or cancel
@@ -340,16 +467,15 @@ fn status_guards() {
     assert_eq!(e, contract_err(Error::NotAParty));
 
     // cannot cancel once the escrow is linked
+    let escrow = deploy_escrow(&s, &terms_for(&s, id)).address;
     s.client.link_escrow(&id, &s.seller, &escrow);
     let e = err(s.client.try_cancel_deal(&id, &s.buyer));
     assert_eq!(e, contract_err(Error::InvalidStatus));
 
     // unknown milestone
-    let e = err(s.client.try_submit_evidence(
-        &id,
-        &5,
-        &BytesN::from_array(&s.env, &[1u8; 32]),
-    ));
+    let e = err(s
+        .client
+        .try_submit_evidence(&id, &5, &BytesN::from_array(&s.env, &[1u8; 32])));
     assert_eq!(e, contract_err(Error::MilestoneNotFound));
 }
 
@@ -368,6 +494,164 @@ fn unknown_deal() {
     let s = setup();
     let e = err(s.client.try_get_deal(&42));
     assert_eq!(e, contract_err(Error::DealNotFound));
+}
+
+// ---------------------------------------------------------------- escrow verification
+
+#[test]
+fn link_refuses_addresses_that_are_not_the_escrow_code() {
+    let s = setup();
+    let id = accepted_deal(&s);
+    let asset = s
+        .env
+        .register_stellar_asset_contract_v2(Address::generate(&s.env))
+        .address();
+    for fake in [Address::generate(&s.env), asset] {
+        let e = err(s.client.try_link_escrow(&id, &s.buyer, &fake));
+        assert_eq!(e, contract_err(Error::EscrowNotGenuine));
+    }
+
+    // the right answers from unknown code are not enough
+    let escrow = deploy_escrow(&s, &terms_for(&s, id)).address;
+    s.client.set_escrow_config(&EscrowConfig {
+        wasm_hash: BytesN::from_array(&s.env, &[9u8; 32]),
+        ..s.config.clone()
+    });
+    assert_eq!(s.env.auths()[0].0, s.admin);
+    let e = err(s.client.try_link_escrow(&id, &s.buyer, &escrow));
+    assert_eq!(e, contract_err(Error::EscrowNotGenuine));
+
+    s.client.set_escrow_config(&config_for(&s, &escrow));
+    s.client.link_escrow(&id, &s.buyer, &escrow);
+}
+
+#[test]
+fn link_refuses_other_parties() {
+    let edits: [fn(&Setup, &mut Escrow); 5] = [
+        |s, t| t.roles.approver = s.seller.clone(),
+        |s, t| t.roles.release_signer = s.seller.clone(),
+        |s, t| t.roles.service_provider = s.buyer.clone(),
+        |s, t| t.roles.dispute_resolver = s.buyer.clone(),
+        |s, t| edit_milestone(t, 1, |m| m.receiver = s.buyer.clone()),
+    ];
+    for edit in edits {
+        assert_link_refused(Error::EscrowPartiesMismatch, edit);
+    }
+}
+
+#[test]
+fn link_refuses_another_asset() {
+    assert_link_refused(Error::EscrowAssetMismatch, |s, t| {
+        t.trustline.address = Address::generate(&s.env)
+    });
+}
+
+#[test]
+fn link_refuses_other_amounts() {
+    let edits: [fn(&Setup, &mut Escrow); 4] = [
+        |_, t| edit_milestone(t, 0, |m| m.amount -= 1),
+        |_, t| edit_milestone(t, 1, |m| m.amount += 1),
+        // same total, different split
+        |_, t| {
+            edit_milestone(t, 0, |m| m.amount -= 1);
+            edit_milestone(t, 1, |m| m.amount += 1);
+        },
+        |_, t| {
+            t.milestones.pop_back();
+        },
+    ];
+    for edit in edits {
+        assert_link_refused(Error::EscrowAmountsMismatch, edit);
+    }
+}
+
+#[test]
+fn link_refuses_another_platform_or_a_higher_fee() {
+    assert_link_refused(Error::EscrowFeeMismatch, |s, t| {
+        t.roles.platform = s.buyer.clone()
+    });
+    assert_link_refused(Error::EscrowFeeMismatch, |_, t| t.platform_fee = 51);
+}
+
+#[test]
+fn an_escrow_backs_one_deal_only() {
+    // already paid out
+    assert_link_refused(Error::EscrowAlreadyUsed, |_, t| {
+        edit_milestone(t, 0, |m| m.flags.released = true)
+    });
+    assert_link_refused(Error::EscrowAlreadyUsed, |_, t| {
+        edit_milestone(t, 0, |m| m.flags.resolved = true)
+    });
+
+    // already linked to an identical deal
+    let s = setup();
+    let first = accepted_deal(&s);
+    let second = accepted_deal(&s);
+    let escrow = deploy_escrow(&s, &terms_for(&s, first)).address;
+    s.client.link_escrow(&first, &s.buyer, &escrow);
+    let e = err(s.client.try_link_escrow(&second, &s.buyer, &escrow));
+    assert_eq!(e, contract_err(Error::EscrowAlreadyUsed));
+}
+
+#[test]
+fn complete_requires_every_milestone_settled() {
+    let s = setup();
+    let id = accepted_deal(&s);
+    let mut terms = terms_for(&s, id);
+    let escrow = deploy_escrow(&s, &terms);
+    s.client.link_escrow(&id, &s.buyer, &escrow.address);
+
+    let refused = |expected: Error| {
+        let e = err(s.client.try_complete_deal(&id));
+        assert_eq!(e, contract_err(expected));
+        assert_eq!(s.client.get_deal(&id).status, DealStatus::Active);
+    };
+    refused(Error::EscrowNotSettled);
+
+    // approved or disputed is not paid
+    edit_milestone(&mut terms, 0, |m| m.flags.released = true);
+    edit_milestone(&mut terms, 1, |m| {
+        m.flags.approved = true;
+        m.flags.disputed = true;
+    });
+    escrow.set_escrow(&terms);
+    refused(Error::EscrowNotSettled);
+
+    // settled, but the platform lowered an amount after linking
+    edit_milestone(&mut terms, 1, |m| {
+        m.flags.released = true;
+        m.amount -= 1;
+    });
+    escrow.set_escrow(&terms);
+    refused(Error::EscrowAmountsMismatch);
+
+    edit_milestone(&mut terms, 1, |m| m.amount += 1);
+    escrow.set_escrow(&terms);
+    s.client.complete_deal(&id);
+    assert_eq!(s.client.get_deal(&id).status, DealStatus::Completed);
+}
+
+#[test]
+fn ids_continue_from_an_earlier_contract() {
+    let s = setup();
+    let id = s.env.register(
+        Trato,
+        (
+            s.admin.clone(),
+            s.oracle.address.clone(),
+            900u64,
+            vec![&s.env, symbol_short!("BRL")],
+            s.config.clone(),
+            12u64,
+        ),
+    );
+    let s = Setup {
+        client: TratoClient::new(&s.env, &id),
+        ..s
+    };
+    assert_eq!(s.client.deal_count(), 11);
+    assert_eq!(create(&s, symbol_short!("BRL"), 10_000_000), 12);
+    assert_eq!(s.client.deal_count(), 12);
 }
 
 // ---------------------------------------------------------------- auth
